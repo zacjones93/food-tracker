@@ -1,6 +1,8 @@
 # Mobile sync contract
 
-Food Tracker uses the Next.js app in `apps/web` as the authenticated source of truth for D1. The Swift app is local-first: it writes to its per-user and per-team store, appends an outbox mutation, then reconciles with these APIs when connectivity returns.
+Food Tracker uses the Next.js app in `apps/web` as the authenticated source of truth for D1. The Rune app is local-first: it writes to its per-user and per-team store, appends an outbox mutation, then reconciles with these APIs when connectivity returns.
+
+Rune uses `/api` for authentication and full workspace refreshes and `/api/mobile/sync` for queued edits. The server also supports the endpoints below.
 
 ## Authentication
 
@@ -75,7 +77,7 @@ Mutation IDs are receipts. Retrying the same ID returns the stored result. Retry
 
 ## Conflict behavior
 
-The server compares `baseVersion`, changed fields, and the canonical domain `updatedAt`. Overlapping changes and any timestamp change not represented in the client's base return a conflict with the canonical record. Delete uses `changedFields: ["*"]`, so it cannot silently erase a newer edit. The Swift app preserves the local draft while presenting or resolving the conflict.
+The server compares `baseVersion`, changed fields, and the canonical domain `updatedAt`. Overlapping changes and any timestamp change not represented in the client's base return a conflict with the canonical record. Delete uses `changedFields: ["*"]`, so it cannot silently erase a newer edit. The Rune app preserves the local draft while presenting or resolving the conflict.
 
 Every successful mobile mutation writes:
 

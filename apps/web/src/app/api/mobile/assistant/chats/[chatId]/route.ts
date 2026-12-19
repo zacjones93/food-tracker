@@ -101,3 +101,19 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return mobileAPIErrorResponse(error);
   }
 }
+
+export async function DELETE(request: Request, { params }: RouteContext) {
+  try {
+    assertMobileMutationOrigin(request);
+    const [{ chatId }, { teamId, userId }] = await Promise.all([params, requireMobileSession()]);
+    const [deleted] = await getDB().delete(aiChatsTable).where(and(
+      eq(aiChatsTable.id, chatId),
+      eq(aiChatsTable.userId, userId),
+      eq(aiChatsTable.teamId, teamId),
+    )).returning({ id: aiChatsTable.id });
+    if (!deleted) throw new MobileAPIError(404, "Conversation not found");
+    return Response.json({ deleted: true, chatId });
+  } catch (error) {
+    return mobileAPIErrorResponse(error);
+  }
+}

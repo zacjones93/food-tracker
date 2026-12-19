@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const privacyManifestURL = new URL(
-  "../../../mobile/FoodTracker/Resources/PrivacyInfo.xcprivacy",
+  "../../../rune/ios/Resources/PrivacyInfo.xcprivacy",
   import.meta.url,
 );
 const privacyPageURL = new URL("../app/(legal)/privacy/page.tsx", import.meta.url);

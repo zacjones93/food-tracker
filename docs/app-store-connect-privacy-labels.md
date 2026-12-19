@@ -17,7 +17,7 @@ This is an implementation inventory for App Store Connect, not legal advice or c
 
 ## Privacy manifest
 
-`apps/mobile/FoodTracker/Resources/PrivacyInfo.xcprivacy` is included in the iOS application target.
+`apps/rune/ios/Resources/PrivacyInfo.xcprivacy` is included in the iOS application target.
 
 ### Required-reason API
 
@@ -25,7 +25,7 @@ This is an implementation inventory for App Store Connect, not legal advice or c
 | --- | --- | --- | --- |
 | User defaults | `CA92.1` | `PushInstallation.identifier` reads and writes `UserDefaults.standard` to persist the app-scoped push installation UUID. | Declared |
 
-No other required-reason API use was found in first-party Swift source. The file APIs used for the offline workspace create, read, atomically write, and delete app-container files; the audited source does not read file timestamps, disk-space APIs, system boot time, or active keyboard state. Re-run an Xcode privacy report on the release archive because compiled Apple or future third-party frameworks can add declarations not visible in first-party source.
+The earlier audit covered the retired iOS client. Recheck required-reason API use in Rune before an App Store submission. The file APIs used for the offline workspace create, read, atomically write, and delete app-container files; the audited source does not read file timestamps, disk-space APIs, system boot time, or active keyboard state. Re-run an Xcode privacy report on the release archive because compiled Apple or future third-party frameworks can add declarations not visible in first-party source.
 
 ### Collected-data declarations
 
