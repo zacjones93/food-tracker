@@ -1,5 +1,3 @@
-import { getDB } from "@/db";
-import { teamSettingsTable } from "@/db/schema";
 import {
   assertMobileMutationOrigin,
   createMobileSessionDTO,
@@ -7,8 +5,7 @@ import {
   mobileAPIErrorResponse,
   requireMobileSession,
 } from "@/lib/mobile-auth";
-import { getMobileWorkspace } from "@/lib/mobile-workspace";
-import { eq } from "drizzle-orm";
+import { getRuneWorkspace } from "@/lib/rune-workspace";
 import { z } from "zod";
 import { POST as signIn } from "./mobile/auth/sign-in/route";
 import { POST as signOut } from "./mobile/auth/sign-out/route";
@@ -31,18 +28,13 @@ const actionSchema = z.object({
 export async function GET() {
   try {
     const context = await requireMobileSession();
-    const [session, workspace, settings] = await Promise.all([
+    const [session, workspace] = await Promise.all([
       createMobileSessionDTO(context),
-      getMobileWorkspace({ permissions: context.permissions, teamId: context.teamId }),
-      getDB().query.teamSettingsTable.findFirst({
-        columns: { aiEnabled: true },
-        where: eq(teamSettingsTable.teamId, context.teamId),
-      }),
+      getRuneWorkspace({ permissions: context.permissions, teamId: context.teamId }),
     ]);
 
     return Response.json({
       ...workspace,
-      aiEnabled: settings?.aiEnabled ?? false,
       activeTeam: session.activeTeam,
       teams: session.teams,
       user: session.user,

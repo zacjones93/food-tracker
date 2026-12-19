@@ -146,6 +146,8 @@ export const mobileMutationSchema = rawMutationSchema
   );
 
 export const mobileSyncRequestSchema = z.object({
+  expectedTeamId: z.string().min(1).optional(),
+  client: z.literal("rune").optional(),
   cursor: z.string().optional(),
   mutations: z.array(mobileMutationSchema).max(500),
 });

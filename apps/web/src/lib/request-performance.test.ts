@@ -192,3 +192,61 @@ test("mobile workspace preserves all history and wire size within its statement 
     assert.deepEqual(denied.versions, []);
   } finally { await f.dispose(); }
 });
+
+test("Rune scopes public recipes, scheduling, and chat deletion to the signed-in household", async () => {
+  const f = await fixture();
+  try {
+    const [other] = await f.db.insert(schema.teamTable).values({ name: "Other", slug: "other" }).returning();
+    const [shared, hidden, unlisted] = await f.db.insert(schema.recipesTable).values(
+      ["public", "private", "unlisted"].map(visibility => ({
+        teamId: other.id, name: visibility, visibility, clientId: visibility,
+      })),
+    ).returning();
+    const [week] = await f.db.insert(schema.weeksTable).values({ name: "Plan", teamId: "team-a" }).returning();
+    const context = await f.load("src/lib/mobile-auth.ts").requireMobileSession();
+    const { getRuneWorkspace } = f.load("src/lib/rune-workspace.ts");
+    const snapshot = await getRuneWorkspace(context);
+    assert.equal(snapshot.autoAddIngredientsToGrocery, true);
+    assert.equal(snapshot.recipes.length, 1);
+    assert.equal(snapshot.recipes[0].id, shared.id);
+    assert.equal(snapshot.recipes[0].readOnly, true);
+    assert.equal("clientId" in snapshot.recipes[0], false);
+    assert.deepEqual((await getRuneWorkspace({ ...context, permissions: [] })).recipes, []);
+
+    const sync = f.load("src/app/api/mobile/sync/route.ts");
+    function schedule(recipeId: string) {
+      return sync.POST(new Request("http://localhost/api/mobile/sync", {
+        method: "POST", headers: { Origin: "http://localhost" },
+        body: JSON.stringify({ client: "rune", expectedTeamId: context.teamId, mutations: [{
+          mutationId: crypto.randomUUID(), entityType: "weekRecipe", operation: "create",
+          clientEntityId: crypto.randomUUID(), payload: { weekId: week.id, recipeId },
+        }] }),
+      }));
+    }
+    for (const recipe of [hidden, unlisted]) assert.equal((await schedule(recipe.id)).status, 404);
+    const result = await schedule(shared.id);
+    assert.equal(result.status, 200);
+    const { workspace } = await result.json();
+    assert.equal(workspace.recipes[0].readOnly, true);
+    assert.equal(workspace.weekRecipes.length, 1);
+    assert.equal(workspace.weekRecipes[0].recipeId, shared.id);
+    await f.db.insert(schema.teamSettingsTable).values({
+      teamId: context.teamId, recipeVisibilityMode: "team_only", autoAddIngredientsToGrocery: false,
+    });
+    const restricted = await getRuneWorkspace(context);
+    assert.deepEqual(restricted.recipes, []);
+    assert.equal(restricted.autoAddIngredientsToGrocery, false);
+
+    const chats = f.load("src/app/api/mobile/assistant/chats/[chatId]/route.ts");
+    for (const teamId of [other.id, context.teamId]) {
+      const chatId = crypto.randomUUID(); // Chat IDs are supplied by the client.
+      await f.db.insert(schema.aiChatsTable).values({ id: chatId, teamId, userId: context.userId });
+      const response = await chats.DELETE(new Request("http://localhost/api/mobile/assistant/chats/" + chatId, {
+        method: "DELETE", headers: { Origin: "http://localhost" },
+      }), { params: Promise.resolve({ chatId }) });
+      assert.equal(response.status, teamId === context.teamId ? 200 : 404);
+    }
+    const remaining = await f.db.select().from(schema.aiChatsTable);
+    assert.deepEqual(remaining.map(chat => chat.teamId), [other.id]);
+  } finally { await f.dispose(); }
+});

@@ -248,6 +248,19 @@ async function assertReferencesOwned({
     const value = payload[reference.field];
     if (typeof value !== "string") continue;
     const resolved = await resolveReference({ clientOrServerId: value, entityType: reference.type, teamId });
+    if (entityType === "weekRecipe" && reference.field === "recipeId") {
+      // Scheduling a public recipe does not confer ownership of the recipe.
+      const recipe = await getDB().query.recipesTable.findFirst({
+        columns: { id: true },
+        where: and(eq(recipesTable.id, resolved), or(
+          eq(recipesTable.teamId, teamId),
+          eq(recipesTable.visibility, RECIPE_VISIBILITY.PUBLIC),
+        )),
+      });
+      if (!recipe) throw new MobileAPIError(404, "Recipe not found");
+      payload[reference.field] = resolved;
+      continue;
+    }
     if (reference.field === "sourceRecipeId") {
       const readableSourceRecipe = await getDB().query.recipesTable.findFirst({
         where: and(
