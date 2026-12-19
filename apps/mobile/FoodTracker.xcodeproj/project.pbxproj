@@ -30,6 +30,14 @@
 		D40000000000000000000102 /* NotificationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000202 /* NotificationSettingsView.swift */; };
 		D40000000000000000000103 /* PushNotificationsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000203 /* PushNotificationsTests.swift */; };
 		E50000000000000000000101 /* DeepLinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000201 /* DeepLinkRouter.swift */; };
+		F60000000000000000000101 /* KitchenAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000201 /* KitchenAgenda.swift */; };
+		F60000000000000000000102 /* GroceriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000202 /* GroceriesView.swift */; };
+		7A0000000000000000000101 /* DinnerWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000201 /* DinnerWidgetSnapshot.swift */; };
+		7A0000000000000000000102 /* DinnerWidgetPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000202 /* DinnerWidgetPublisher.swift */; };
+		7A0000000000000000000103 /* DinnerWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000201 /* DinnerWidgetSnapshot.swift */; };
+		7A0000000000000000000104 /* TonightsDinnerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000203 /* TonightsDinnerWidget.swift */; };
+		7A0000000000000000000105 /* FoodTrackerWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000206 /* FoodTrackerWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7A0000000000000000000106 /* DinnerWidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000207 /* DinnerWidgetTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -40,7 +48,28 @@
 			remoteGlobalIDString = A10000000000000000000001;
 			remoteInfo = FoodTracker;
 		};
+		7A0000000000000000000801 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000501 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A0000000000000000000001;
+			remoteInfo = FoodTrackerWidgetExtension;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7A0000000000000000000304 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7A0000000000000000000105 /* FoodTrackerWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000201 /* FoodTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodTrackerApp.swift; sourceTree = "<group>"; };
@@ -69,6 +98,15 @@
 		D40000000000000000000203 /* PushNotificationsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationsTests.swift; sourceTree = "<group>"; };
 		D40000000000000000000204 /* FoodTracker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FoodTracker.entitlements; sourceTree = "<group>"; };
 		E50000000000000000000201 /* DeepLinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkRouter.swift; sourceTree = "<group>"; };
+		F60000000000000000000201 /* KitchenAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitchenAgenda.swift; sourceTree = "<group>"; };
+		F60000000000000000000202 /* GroceriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceriesView.swift; sourceTree = "<group>"; };
+		7A0000000000000000000201 /* DinnerWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DinnerWidgetSnapshot.swift; sourceTree = "<group>"; };
+		7A0000000000000000000202 /* DinnerWidgetPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DinnerWidgetPublisher.swift; sourceTree = "<group>"; };
+		7A0000000000000000000203 /* TonightsDinnerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonightsDinnerWidget.swift; sourceTree = "<group>"; };
+		7A0000000000000000000204 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7A0000000000000000000205 /* FoodTrackerWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FoodTrackerWidget.entitlements; sourceTree = "<group>"; };
+		7A0000000000000000000206 /* FoodTrackerWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FoodTrackerWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A0000000000000000000207 /* DinnerWidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DinnerWidgetTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -86,6 +124,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000301 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -94,6 +139,7 @@
 			children = (
 				A10000000000000000000402 /* FoodTracker */,
 				B20000000000000000000401 /* FoodTrackerTests */,
+				7A0000000000000000000401 /* FoodTrackerWidget */,
 				A10000000000000000000406 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -128,6 +174,9 @@
 				A1000000000000000000020F /* AuthStore.swift */,
 				D40000000000000000000201 /* PushNotifications.swift */,
 				E50000000000000000000201 /* DeepLinkRouter.swift */,
+				7A0000000000000000000201 /* DinnerWidgetSnapshot.swift */,
+				7A0000000000000000000202 /* DinnerWidgetPublisher.swift */,
+				F60000000000000000000201 /* KitchenAgenda.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -137,6 +186,7 @@
 			children = (
 				A10000000000000000000208 /* AppShellView.swift */,
 				A10000000000000000000209 /* ScheduleView.swift */,
+				F60000000000000000000202 /* GroceriesView.swift */,
 				A1000000000000000000020A /* WeekDetailView.swift */,
 				A1000000000000000000020B /* RecipesView.swift */,
 				A1000000000000000000020C /* RecipeDetailView.swift */,
@@ -153,6 +203,7 @@
 			children = (
 				A10000000000000000000204 /* FoodTracker.app */,
 				B20000000000000000000202 /* FoodTrackerTests.xctest */,
+				7A0000000000000000000206 /* FoodTrackerWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -173,8 +224,19 @@
 				B20000000000000000000201 /* FoodTrackerStoreTests.swift */,
 				B20000000000000000000205 /* OfflineSyncModuleTests.swift */,
 				D40000000000000000000203 /* PushNotificationsTests.swift */,
+				7A0000000000000000000207 /* DinnerWidgetTests.swift */,
 			);
 			path = FoodTrackerTests;
+			sourceTree = "<group>";
+		};
+		7A0000000000000000000401 /* FoodTrackerWidget */ = {
+			isa = PBXGroup;
+			children = (
+				7A0000000000000000000203 /* TonightsDinnerWidget.swift */,
+				7A0000000000000000000204 /* Info.plist */,
+				7A0000000000000000000205 /* FoodTrackerWidget.entitlements */,
+			);
+			path = FoodTrackerWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -187,10 +249,12 @@
 				A10000000000000000000302 /* Sources */,
 				A10000000000000000000301 /* Frameworks */,
 				A10000000000000000000303 /* Resources */,
+				7A0000000000000000000304 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				7A0000000000000000000802 /* PBXTargetDependency */,
 			);
 			name = FoodTracker;
 			productName = FoodTracker;
@@ -215,6 +279,23 @@
 			productReference = B20000000000000000000202 /* FoodTrackerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		7A0000000000000000000001 /* FoodTrackerWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A0000000000000000000701 /* Build configuration list for PBXNativeTarget "FoodTrackerWidgetExtension" */;
+			buildPhases = (
+				7A0000000000000000000302 /* Sources */,
+				7A0000000000000000000301 /* Frameworks */,
+				7A0000000000000000000303 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FoodTrackerWidgetExtension;
+			productName = FoodTrackerWidgetExtension;
+			productReference = 7A0000000000000000000206 /* FoodTrackerWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -237,6 +318,9 @@
 						CreatedOnToolsVersion = 26.2;
 						TestTargetID = A10000000000000000000001;
 					};
+					7A0000000000000000000001 = {
+						CreatedOnToolsVersion = 26.2;
+					};
 				};
 			};
 			buildConfigurationList = A10000000000000000000701 /* Build configuration list for PBXProject "FoodTracker" */;
@@ -254,6 +338,7 @@
 			targets = (
 				A10000000000000000000001 /* FoodTracker */,
 				B20000000000000000000001 /* FoodTrackerTests */,
+				7A0000000000000000000001 /* FoodTrackerWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -269,6 +354,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B20000000000000000000303 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A0000000000000000000303 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -300,6 +392,10 @@
 				D40000000000000000000101 /* PushNotifications.swift in Sources */,
 				D40000000000000000000102 /* NotificationSettingsView.swift in Sources */,
 				E50000000000000000000101 /* DeepLinkRouter.swift in Sources */,
+				7A0000000000000000000101 /* DinnerWidgetSnapshot.swift in Sources */,
+				7A0000000000000000000102 /* DinnerWidgetPublisher.swift in Sources */,
+				F60000000000000000000101 /* KitchenAgenda.swift in Sources */,
+				F60000000000000000000102 /* GroceriesView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,6 +406,16 @@
 				B20000000000000000000101 /* FoodTrackerStoreTests.swift in Sources */,
 				B20000000000000000000105 /* OfflineSyncModuleTests.swift in Sources */,
 				D40000000000000000000103 /* PushNotificationsTests.swift in Sources */,
+				7A0000000000000000000106 /* DinnerWidgetTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A0000000000000000000302 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A0000000000000000000103 /* DinnerWidgetSnapshot.swift in Sources */,
+				7A0000000000000000000104 /* TonightsDinnerWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -320,6 +426,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000001 /* FoodTracker */;
 			targetProxy = B20000000000000000000801 /* PBXContainerItemProxy */;
+		};
+		7A0000000000000000000802 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A0000000000000000000001 /* FoodTrackerWidgetExtension */;
+			targetProxy = 7A0000000000000000000801 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -555,6 +666,68 @@
 			};
 			name = Release;
 		};
+		7A0000000000000000000601 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = FoodTrackerWidget/FoodTrackerWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = TV6G82BJ4U;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FoodTrackerWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "List To Ladle";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wodsmith.listtoladle.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7A0000000000000000000602 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = FoodTrackerWidget/FoodTrackerWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = TV6G82BJ4U;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FoodTrackerWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "List To Ladle";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wodsmith.listtoladle.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -581,6 +754,15 @@
 			buildConfigurations = (
 				B20000000000000000000601 /* Debug */,
 				B20000000000000000000602 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A0000000000000000000701 /* Build configuration list for PBXNativeTarget "FoodTrackerWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A0000000000000000000601 /* Debug */,
+				7A0000000000000000000602 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

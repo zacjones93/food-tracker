@@ -23,6 +23,11 @@ struct WeekDetailView: View {
     @State private var collapsedGroceryCategories: Set<String> = []
     let weekID: String
 
+    init(weekID: String, initialSection: Section = .meals) {
+        self.weekID = weekID
+        _section = State(initialValue: initialSection)
+    }
+
     var body: some View {
         Group {
             if store.isInitialLoading {

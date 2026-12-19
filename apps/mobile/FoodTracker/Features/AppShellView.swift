@@ -16,6 +16,11 @@ struct AppShellView: View {
             Tab("Plan", systemImage: "calendar", value: FoodTrackerStore.Tab.schedule) {
                 NavigationStack { ScheduleView() }
             }
+            if canAccessSchedules {
+                Tab("Groceries", systemImage: "cart", value: FoodTrackerStore.Tab.groceries) {
+                    NavigationStack { GroceriesView() }
+                }
+            }
             Tab("Recipes", systemImage: "book.pages", value: FoodTrackerStore.Tab.recipes) {
                 NavigationStack(path: $recipePath) {
                     RecipesView()
@@ -80,6 +85,11 @@ struct AppShellView: View {
                 store.selectedTab = .schedule
             }
         }
+        .onChange(of: canAccessSchedules) { _, canShop in
+            if !canShop, store.selectedTab == .groceries {
+                store.selectedTab = .schedule
+            }
+        }
         .sheet(item: $webFallback) { fallback in
             LinkedRecipeBrowser(url: fallback.url).ignoresSafeArea()
         }
@@ -90,6 +100,10 @@ struct AppShellView: View {
 
     private var hasAssistantAccess: Bool {
         auth.session?.entitlements?.features.aiAssistant ?? false
+    }
+
+    private var canAccessSchedules: Bool {
+        auth.session?.permissions.contains("access_schedules") == true
     }
 
     private var canEditRecipes: Bool {

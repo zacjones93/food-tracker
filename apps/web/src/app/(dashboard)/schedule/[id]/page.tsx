@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Route } from "next";
 import { getWeekByIdAction } from "../weeks.actions";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Pencil } from "@/components/ui/themed-icons";
+import { ArrowLeft, Pencil, ShoppingCart } from "@/components/ui/themed-icons";
 import Link from "next/link";
 import { WeekRecipesList } from "./_components/week-recipes-list";
 import { CategorizedGroceryList } from "./_components/categorized-grocery-list";
@@ -59,11 +59,17 @@ async function ScheduleDetailContent({ id }: { id: string }) {
               />
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
               <Link href="/schedule">
                 <ArrowLeft className="h-4 w-4 mr-2 dark:text-cream-200" />
                 Back to Schedule
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/groceries?week=${week.id}` as Route}>
+                <ShoppingCart className="h-4 w-4 mr-2 dark:text-cream-200" />
+                Shop
               </Link>
             </Button>
             <Button asChild variant="outline">
@@ -90,7 +96,7 @@ async function ScheduleDetailContent({ id }: { id: string }) {
           </section>
 
           {/* Grocery List Section */}
-          <section>
+          <section id="grocery-list" className="scroll-mt-4">
             <h2 className="text-2xl font-semibold mb-4 text-mystic-900 dark:text-cream-100">
               Grocery List
             </h2>

@@ -15,7 +15,7 @@ struct ScheduleView: View {
                 ScreenHeaderWithStatus(
                     eyebrow: "Your kitchen",
                     title: "Meal plan",
-                    detail: "Decide once, then cook from a clear plan.",
+                    detail: "Today's cooking first, then the full plan.",
                     pendingCount: store.pendingCount,
                     isOnline: connectivity.isOnline,
                     isSyncing: store.isSyncing,
@@ -34,6 +34,14 @@ struct ScheduleView: View {
                         .foregroundStyle(Color.foodSecondaryInk)
                         .padding(FoodSpacing.medium)
                         .foodSurface()
+                    }
+                    if !store.weeks.isEmpty {
+                        TodaySection(
+                            agenda: PlanAgenda.make(workspace: store.workspace),
+                            currentWeek: GroceryShopping.defaultWeek(store.weeks),
+                            canCreateWeek: canCreateWeek,
+                            createWeek: { showingNewWeek = true }
+                        )
                     }
                     weekSection("Current", weeks: weeks(with: .current), expanded: true)
                     weekSection("Upcoming", weeks: weeks(with: .upcoming), expanded: false)
@@ -117,6 +125,147 @@ struct ScheduleView: View {
         guard let savedWeekID else { return }
         self.savedWeekID = nil
         createdWeekID = savedWeekID
+    }
+}
+
+private struct TodaySection: View {
+    let agenda: PlanAgenda
+    let currentWeek: WeekPlan?
+    let canCreateWeek: Bool
+    let createWeek: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FoodSpacing.large) {
+            VStack(alignment: .leading, spacing: FoodSpacing.medium) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Today")
+                        .font(.title3.bold())
+                        .foregroundStyle(Color.foodDeep)
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.foodSecondaryInk)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+
+                if agenda.todayMeals.isEmpty {
+                    emptyToday
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(agenda.todayMeals) { entry in
+                            AgendaRow(entry: entry, detail: entry.week.name)
+                            if entry.id != agenda.todayMeals.last?.id { Divider().padding(.leading, 70) }
+                        }
+                    }
+                    .foodSurface()
+                }
+            }
+
+            if !agenda.upcomingPreparations.isEmpty {
+                VStack(alignment: .leading, spacing: FoodSpacing.medium) {
+                    Text("Prep ahead")
+                        .font(.title3.bold())
+                        .foregroundStyle(Color.foodDeep)
+                        .accessibilityAddTraits(.isHeader)
+                    VStack(spacing: 0) {
+                        ForEach(agenda.upcomingPreparations) { entry in
+                            AgendaRow(entry: entry, detail: preparationDetail(entry))
+                            if entry.id != agenda.upcomingPreparations.last?.id { Divider().padding(.leading, 70) }
+                        }
+                    }
+                    .foodSurface()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var emptyToday: some View {
+        VStack(alignment: .leading, spacing: FoodSpacing.small) {
+            Label("Nothing planned for today", systemImage: "fork.knife")
+                .font(.headline)
+                .foregroundStyle(Color.foodDeep)
+            if let currentWeek {
+                Text("Give today a meal in \(currentWeek.name), or cook something off-plan.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.foodSecondaryInk)
+                NavigationLink {
+                    WeekDetailView(weekID: currentWeek.id)
+                } label: {
+                    Label("Plan today's meal", systemImage: "calendar.badge.plus")
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+            } else {
+                Text("Every planned week is archived. Start a new week to plan today.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.foodSecondaryInk)
+                Button("Create week", systemImage: "plus", action: createWeek)
+                    .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
+                    .disabled(!canCreateWeek)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(FoodSpacing.medium)
+        .foodSurface()
+    }
+
+    private func preparationDetail(_ entry: PlanAgenda.Entry) -> String {
+        let day = entry.scheduled.scheduledDate.map(Self.relativeDay) ?? ""
+        guard let parent = entry.parentRecipe else { return day }
+        return "\(day) · for \(parent.name)"
+    }
+
+    private static func relativeDay(_ date: Date) -> String {
+        let calendar = Calendar.autoupdatingCurrent
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInTomorrow(date) { return "Tomorrow" }
+        return date.formatted(.dateTime.weekday(.wide))
+    }
+}
+
+private struct AgendaRow: View {
+    let entry: PlanAgenda.Entry
+    let detail: String
+
+    var body: some View {
+        NavigationLink {
+            RecipeDetailView(recipeID: entry.recipe.id)
+        } label: {
+            HStack(spacing: FoodSpacing.medium) {
+                Text(entry.recipe.emoji.isEmpty ? "🍽️" : entry.recipe.emoji)
+                    .font(.title2)
+                    .frame(width: 42, height: 42)
+                    .background(Color.foodAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: FoodRadius.large))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: FoodSpacing.extraSmall) {
+                    Text(entry.recipe.name)
+                        .font(.headline)
+                        .foregroundStyle(Color.foodDeep)
+                        .multilineTextAlignment(.leading)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(Color.foodSecondaryInk)
+                }
+                Spacer(minLength: FoodSpacing.small)
+                if entry.scheduled.made {
+                    Label("Made", systemImage: "checkmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Color.foodSuccess)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, FoodSpacing.medium)
+            .padding(.vertical, FoodSpacing.small)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the recipe")
     }
 }
 

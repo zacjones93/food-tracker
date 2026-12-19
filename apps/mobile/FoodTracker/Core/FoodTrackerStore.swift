@@ -6,6 +6,7 @@ import Observation
 final class FoodTrackerStore {
     enum Tab: Hashable {
         case schedule
+        case groceries
         case recipes
         case assistant
         case more
@@ -34,10 +35,16 @@ final class FoodTrackerStore {
     private(set) var persistenceMessage: String?
 
     @ObservationIgnored private var offlineSync: OfflineSyncModule
+    @ObservationIgnored private let dinnerWidget: (any DinnerWidgetPublishing)?
 
-    init(storage: (any WorkspacePersisting)? = nil, seedIfEmpty: Bool = false) {
+    init(
+        storage: (any WorkspacePersisting)? = nil,
+        seedIfEmpty: Bool = false,
+        dinnerWidget: (any DinnerWidgetPublishing)? = nil
+    ) {
         let offlineSync = OfflineSyncModule(storage: storage)
         self.offlineSync = offlineSync
+        self.dinnerWidget = dinnerWidget
         do {
             if let savedWorkspace = try offlineSync.load() {
                 workspace = savedWorkspace
@@ -99,6 +106,7 @@ final class FoodTrackerStore {
             isInitialLoading = true
             persistenceMessage = "Your saved kitchen could not be opened. The original file was left untouched."
         }
+        refreshDinnerWidget()
     }
 
     func deactivateWorkspace() {
@@ -107,6 +115,7 @@ final class FoodTrackerStore {
         workspace = .empty
         isInitialLoading = true
         syncMessage = nil
+        refreshDinnerWidget()
     }
 
     func purgeAccountData(userID: String) {
@@ -393,6 +402,7 @@ final class FoodTrackerStore {
         defer {
             isRefreshing = false
             isInitialLoading = false
+            refreshDinnerWidget()
         }
         do {
             offlineSync.merge(
@@ -429,6 +439,7 @@ final class FoodTrackerStore {
 
     func completeInitialLoading() {
         isInitialLoading = false
+        refreshDinnerWidget()
     }
 
     private func queue<Entity: SyncEntity>(_ kind: SyncEntityKind, value: Entity) {
@@ -495,6 +506,23 @@ final class FoodTrackerStore {
         } catch {
             persistenceMessage = "Your latest change could not be saved to this iPhone."
         }
+        refreshDinnerWidget()
+    }
+
+    /// Publishes today's dinners to the Home Screen widget. Also called when the app becomes active
+    /// so the snapshot keeps a full horizon after the local day rolls over.
+    func refreshDinnerWidget(now: Date = .now) {
+        guard let dinnerWidget else { return }
+        // Only a loaded, signed-in team workspace may reach the widget; anything else clears it.
+        guard activePrincipalID != nil, !isInitialLoading else {
+            dinnerWidget.publish(nil)
+            return
+        }
+        dinnerWidget.publish(DinnerWidgetSnapshot.make(
+            from: workspace,
+            now: now,
+            calendar: .autoupdatingCurrent
+        ))
     }
 }
 

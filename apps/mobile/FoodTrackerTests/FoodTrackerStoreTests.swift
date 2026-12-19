@@ -1196,3 +1196,99 @@ extension FoodTrackerStoreTests {
         XCTAssertEqual(reopened.pendingCount, 43)
     }
 }
+
+extension FoodTrackerStoreTests {
+    private func day(_ offset: Int, from base: Date, calendar: Calendar) -> Date {
+        calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: base))!
+            .addingTimeInterval(60 * 60 * 12)
+    }
+
+    func testPlanAgendaLeadsWithTodaysMealsAndUpcomingPrep() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Denver")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9))!
+        let current = WeekPlan(id: "week", name: "This week", status: .current, startDate: day(-3, from: now, calendar: calendar), endDate: day(3, from: now, calendar: calendar))
+        let archived = WeekPlan(id: "old", name: "Old", status: .archived)
+        let tacos = Recipe(id: "tacos", name: "Tacos")
+        let beans = Recipe(id: "beans", name: "Soak beans")
+        let soup = Recipe(id: "soup", name: "Soup")
+        let main = ScheduledRecipe(id: "main", weekID: current.id, recipeID: tacos.id, scheduledDate: day(0, from: now, calendar: calendar), order: 1)
+        let early = ScheduledRecipe(id: "early", weekID: current.id, recipeID: soup.id, scheduledDate: day(0, from: now, calendar: calendar), order: 0)
+        let prep = ScheduledRecipe(id: "prep", weekID: current.id, recipeID: beans.id, scheduledForWeekRecipeID: main.id, scheduledDate: day(1, from: now, calendar: calendar))
+        let donePrep = ScheduledRecipe(id: "done", weekID: current.id, recipeID: beans.id, scheduledForWeekRecipeID: main.id, scheduledDate: day(2, from: now, calendar: calendar), made: true)
+        let pastPrep = ScheduledRecipe(id: "past", weekID: current.id, recipeID: beans.id, scheduledForWeekRecipeID: main.id, scheduledDate: day(-1, from: now, calendar: calendar))
+        let archivedMeal = ScheduledRecipe(id: "archived", weekID: archived.id, recipeID: tacos.id, scheduledDate: day(0, from: now, calendar: calendar))
+        let tomorrowMeal = ScheduledRecipe(id: "tomorrow", weekID: current.id, recipeID: soup.id, scheduledDate: day(1, from: now, calendar: calendar))
+        let workspace = FoodWorkspace(
+            recipes: [tacos, beans, soup],
+            weeks: [current, archived],
+            scheduledRecipes: [main, early, prep, donePrep, pastPrep, archivedMeal, tomorrowMeal],
+            groceryItems: [],
+            recipeBooks: [],
+            groceryTemplates: [],
+            outbox: []
+        )
+
+        let agenda = PlanAgenda.make(workspace: workspace, now: now, calendar: calendar)
+
+        XCTAssertEqual(agenda.todayMeals.map(\.id), ["early", "main"])
+        XCTAssertEqual(agenda.upcomingPreparations.map(\.id), ["prep"])
+        XCTAssertEqual(agenda.upcomingPreparations.first?.parentRecipe?.name, "Tacos")
+    }
+
+    func testShoppingGroupsRemainingItemsByCategoryAndTracksProgress() {
+        let items = [
+            GroceryItem(id: "a", weekID: "w", name: "Milk", isChecked: false, order: 1, category: "Dairy"),
+            GroceryItem(id: "b", weekID: "w", name: "Apples", isChecked: false, order: 2, category: "produce"),
+            GroceryItem(id: "c", weekID: "w", name: "Butter", isChecked: true, order: 0, category: "Dairy"),
+            GroceryItem(id: "d", weekID: "w", name: "Yogurt", isChecked: false, order: 0, category: "Dairy"),
+            GroceryItem(id: "e", weekID: "w", name: "Foil", isChecked: false, order: 0, category: "  ")
+        ]
+
+        let groups = GroceryShopping.remainingGroups(items)
+        XCTAssertEqual(groups.map(\.category), ["Dairy", "Other", "produce"])
+        XCTAssertEqual(groups.first?.items.map(\.id), ["d", "a"])
+        XCTAssertEqual(GroceryShopping.completed(items).map(\.id), ["c"])
+
+        let progress = GroceryShopping.progress(items)
+        XCTAssertEqual(progress.checked, 1)
+        XCTAssertEqual(progress.remaining, 4)
+        XCTAssertFalse(progress.isComplete)
+        XCTAssertFalse(GroceryShopping.progress([]).isComplete)
+    }
+
+    func testShoppingOpensTheWeekCoveringTodayAndRemembersAValidSelection() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12))!
+        let upcoming = WeekPlan(id: "next", name: "Next", status: .upcoming, startDate: day(4, from: now, calendar: calendar), endDate: day(11, from: now, calendar: calendar))
+        let current = WeekPlan(id: "now", name: "Now", status: .current, startDate: day(-2, from: now, calendar: calendar), endDate: day(4, from: now, calendar: calendar))
+        let archived = WeekPlan(id: "old", name: "Old", status: .archived, startDate: day(-2, from: now, calendar: calendar), endDate: day(4, from: now, calendar: calendar))
+        let weeks = [upcoming, archived, current]
+
+        XCTAssertEqual(GroceryShopping.shoppableWeeks(weeks).map(\.id), ["now", "next"])
+        XCTAssertEqual(GroceryShopping.defaultWeek(weeks, now: now, calendar: calendar)?.id, "now")
+        XCTAssertEqual(GroceryShopping.defaultWeek([upcoming], now: now, calendar: calendar)?.id, "next")
+        XCTAssertNil(GroceryShopping.defaultWeek([archived], now: now, calendar: calendar))
+        XCTAssertEqual(GroceryShopping.resolveWeek(selectedID: "next", in: weeks, now: now, calendar: calendar)?.id, "next")
+        XCTAssertEqual(GroceryShopping.resolveWeek(selectedID: "deleted", in: weeks, now: now, calendar: calendar)?.id, "now")
+        XCTAssertEqual(GroceryShopping.resolveWeek(selectedID: "old", in: weeks, now: now, calendar: calendar)?.id, "now")
+        XCTAssertNil(GroceryShopping.resolveWeek(selectedID: "old", in: [archived], now: now, calendar: calendar))
+        XCTAssertEqual(GroceryShopping.defaultWeek(weeks, now: day(6, from: now, calendar: calendar), calendar: calendar)?.id, "next")
+    }
+
+    func testShoppingProgressSurvivesRelaunch() throws {
+        let storage = TestStorage()
+        let store = FoodTrackerStore(storage: storage)
+        let milk = GroceryItem(weekID: "week", name: "Milk")
+        let eggs = GroceryItem(weekID: "week", name: "Eggs", order: 1)
+        store.saveGroceryItem(milk)
+        store.saveGroceryItem(eggs)
+        store.toggleGroceryItem(id: milk.id)
+
+        let reopened = FoodTrackerStore(storage: storage)
+        let progress = GroceryShopping.progress(reopened.groceryItems(for: "week"))
+        XCTAssertEqual(progress.checked, 1)
+        XCTAssertEqual(progress.total, 2)
+    }
+}

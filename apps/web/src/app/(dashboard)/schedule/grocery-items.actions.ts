@@ -16,7 +16,9 @@ import {
 import { eq, and, ne, desc, max, inArray } from "drizzle-orm";
 import { getSessionFromCookie } from "@/utils/auth";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/utils/team-auth";
+import { hasPermission, requirePermission } from "@/utils/team-auth";
+import { z } from "zod";
+import { pickShoppingWeek } from "@/lib/grocery-shopping";
 
 export const createGroceryItemAction = createServerAction()
   .input(createGroceryItemSchema)
@@ -176,6 +178,7 @@ export const toggleGroceryItemAction = createServerAction()
     }
 
     revalidatePath(`/schedule/${groceryItem.weekId}`);
+    revalidatePath("/groceries");
 
     return { groceryItem };
   });
@@ -403,4 +406,68 @@ export const getAvailableWeeksForTransferAction = createServerAction()
     );
 
     return { weeks: filteredWeeks };
+  });
+
+const RECENT_ARCHIVED_SHOPPING_WEEKS = 3;
+
+export const getShoppingListAction = createServerAction()
+  .input(z.object({ weekId: z.string().nullish() }))
+  .handler(async ({ input }) => {
+    const session = await getSessionFromCookie();
+    if (!session) {
+      throw new ZSAError("NOT_AUTHORIZED", "You must be logged in");
+    }
+    if (!session.activeTeamId) throw new ZSAError("FORBIDDEN", "No active team selected");
+
+    const teamId = session.activeTeamId;
+    await requirePermission(session.user.id, teamId, TEAM_PERMISSIONS.ACCESS_SCHEDULES);
+
+    const db = getDB();
+    const [allWeeks, canEdit] = await Promise.all([
+      db.query.weeksTable.findMany({
+        where: eq(weeksTable.teamId, teamId),
+        orderBy: desc(weeksTable.startDate),
+        columns: {
+          id: true,
+          name: true,
+          emoji: true,
+          status: true,
+          startDate: true,
+        },
+      }),
+      hasPermission(session.user.id, teamId, TEAM_PERMISSIONS.EDIT_SCHEDULES),
+    ]);
+
+    // Shoppers pick from live weeks plus the most recent archived ones, and
+    // any week they were linked to directly.
+    const archived = allWeeks.filter((week) => week.status === "archived");
+    const recentArchivedIds = new Set(
+      archived.slice(0, RECENT_ARCHIVED_SHOPPING_WEEKS).map((week) => week.id),
+    );
+    const weeks = allWeeks.filter((week) =>
+      week.status !== "archived" ||
+      recentArchivedIds.has(week.id) ||
+      week.id === input.weekId,
+    );
+
+    const selected = pickShoppingWeek({ weeks, requestedWeekId: input.weekId });
+    const items = selected
+      ? await db.query.groceryItemsTable.findMany({
+          where: eq(groceryItemsTable.weekId, selected.id),
+          orderBy: (groceryItems, { asc }) => [asc(groceryItems.order)],
+          columns: {
+            id: true,
+            name: true,
+            checked: true,
+            order: true,
+            category: true,
+          },
+        })
+      : [];
+
+    return {
+      weeks,
+      week: selected ? { ...selected, groceryItems: items } : null,
+      canEdit,
+    };
   });
