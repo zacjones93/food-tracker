@@ -98,6 +98,8 @@ struct State {
     month: Option<time::Date>,
     groceries: bool,
     shopping: kitchen::Shopping,
+    #[cfg(all(target_os = "ios", not(target_abi = "sim")))]
+    dinner_widget: kitchen::Publisher,
     archive: bool,
     drop_target: Option<(String, Option<String>)>,
     transfer: HashSet<String>,
@@ -576,6 +578,8 @@ impl State {
             changed = true;
         }
         changed |= self.poll_shopping(now, tx);
+        #[cfg(all(target_os = "ios", not(target_abi = "sim")))]
+        self.publish_dinners();
         changed
     }
 }

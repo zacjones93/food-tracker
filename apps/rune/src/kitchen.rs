@@ -423,18 +423,97 @@ pub fn undo_bar(s: &State, t: Theme) -> Option<rune::El> {
 fn featured_dinner<'a>(entries: &'a [Meal<'a>], day: Date) -> Option<&'a Meal<'a>> {
     entries
         .iter()
-        .filter(|m| {
-            let kind = m.recipe.str("mealType").trim();
-            !m.prep
-                && m.recipe["recipeType"] != "coffee_drink"
-                && (kind.is_empty() || kind.eq_ignore_ascii_case("dinner"))
-        })
+        .filter(|m| is_dinner(m))
         .min_by_key(|m| (m.day, m.day == day && m.entry.flag("made")))
+}
+
+fn is_dinner(m: &Meal<'_>) -> bool {
+    let kind = m.recipe.str("mealType").trim();
+    !m.prep
+        && m.recipe["recipeType"] != "coffee_drink"
+        && (kind.is_empty() || kind.eq_ignore_ascii_case("dinner"))
+}
+
+#[cfg(any(test, all(target_os = "ios", not(target_abi = "sim"))))]
+fn dinner_snapshot(data: &Value, day: Date) -> Value {
+    let mut days = std::collections::BTreeMap::<String, Vec<Value>>::new();
+    for m in meals(data, day).into_iter().filter(is_dinner) {
+        let id = m.recipe.str("id");
+        days.entry(m.day.to_string()).or_default().push(json!({
+            "name":m.recipe.str("name"),"emoji":m.recipe.str("emoji"),
+            "recipeServerID":(!id.starts_with("local-") && !id.is_empty()).then_some(id),
+            "isMade":m.entry.flag("made")
+        }));
+    }
+    json!({"version":1,"days":days.into_iter().map(|(date,entries)|json!({"dateKey":date,"dinners":entries})).collect::<Vec<_>>()})
+}
+
+#[cfg(all(target_os = "ios", not(target_abi = "sim")))]
+#[derive(Default)]
+pub struct Publisher {
+    ledger: std::sync::Weak<crate::Ledger>,
+    day: Option<Date>,
+    signed_in: bool,
+}
+
+#[cfg(all(target_os = "ios", not(target_abi = "sim")))]
+impl State {
+    #[allow(unsafe_code)]
+    pub fn publish_dinners(&mut self) {
+        if self.vault.is_none() {
+            return;
+        }
+        let day = today();
+        let signed_in = self.authenticated();
+        let ledger = std::sync::Arc::downgrade(&self.ledger);
+        if self.dinner_widget.ledger.ptr_eq(&ledger)
+            && self.dinner_widget.day == Some(day)
+            && self.dinner_widget.signed_in == signed_in
+        {
+            return;
+        }
+        self.dinner_widget = Publisher {
+            ledger,
+            day: Some(day),
+            signed_in,
+        };
+        let data = signed_in.then(|| dinner_snapshot(&self.data, day).to_string());
+        unsafe extern "C" {
+            fn ladle_publish_dinners(bytes: *const u8, len: usize);
+        }
+        let (ptr, len) = data
+            .as_ref()
+            .map_or((std::ptr::null(), 0), |s| (s.as_ptr(), s.len()));
+        // SAFETY: Refresh.swift copies the bytes synchronously. Null clears the snapshot.
+        unsafe { ladle_publish_dinners(ptr, len) }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn widget_exports_only_dinner_fields_and_no_local_links() {
+        let day = date("2026-12-14").unwrap();
+        let data = json!({"user":{"email":"private@example.test"},"weeks":[{"id":"w","status":"current"},{"id":"a","status":"archived"}],
+        "recipes":[{"id":"r","name":"Soup","emoji":"🍲","mealType":"Dinner","recipeBody":"private"},{"id":"local-t","name":"Tacos"},{"id":"c","recipeType":"coffee_drink"}],
+        "weekRecipes":[
+          {"weekId":"a","recipeId":"r","scheduledDate":"2026-12-14"},
+          {"weekId":"w","recipeId":"r","scheduledDate":"2026-12-14","scheduledForWeekRecipeId":"main"},
+          {"weekId":"w","recipeId":"c","scheduledDate":"2026-12-14"},
+          {"weekId":"w","recipeId":"r","made":true,"scheduledDate":"2026-12-14"},
+          {"weekId":"w","recipeId":"local-t","scheduledDate":"2026-12-21"},
+          {"weekId":"w","recipeId":"r","scheduledDate":"2026-12-22"}
+        ]});
+        let snapshot = dinner_snapshot(&data, day);
+        assert_eq!(
+            snapshot,
+            json!({"version":1,"days":[
+                {"dateKey":"2026-12-14","dinners":[{"name":"Soup","emoji":"🍲","recipeServerID":"r","isMade":true}]},
+                {"dateKey":"2026-12-21","dinners":[{"name":"Tacos","emoji":"","recipeServerID":null,"isMade":false}]}
+            ]})
+        );
+    }
     #[test]
     fn selects_active_week_covering_today_then_remembers_valid_choices() {
         let data = json!({"weeks":[

@@ -4,7 +4,7 @@ This document provides comprehensive context and guidelines for AI assistants wo
 
 ## Mobile development
 
-Use Rust and Rune in `apps/rune` for all mobile work. Keep app code, menus, assets, and device builds in this client. Do not add Swift files, a second iOS application, or a separate Xcode app target. For a device install, use `apps/rune/ios-device.sh` and verify that the installed executable is `Ladle.app/list-to-ladle`.
+Use Rust and Rune in `apps/rune` for all mobile work. Keep app code, menus, assets, and device builds in this client. Swift is limited to the WidgetKit extension and its refresh bridge under `apps/rune/ios/Widget`. Keep dinner selection and sync in Rust. Do not add a second iOS application or a separate Xcode app target. For a device install, use `apps/rune/ios-device.sh` and verify that the installed executable is `Ladle.app/list-to-ladle`.
 
 ## Project Overview
 

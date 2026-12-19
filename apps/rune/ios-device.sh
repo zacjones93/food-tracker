@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${LADLE_ORIGIN:?Set the public HTTPS origin}"
 : "${LADLE_PROFILE:?Set the path to the provisioning profile}"
+: "${LADLE_WIDGET_PROFILE:?Set the widget provisioning profile}"
 : "${LADLE_SIGN_IDENTITY:?Set the Apple signing identity}"
 [[ "$LADLE_ORIGIN" == https://* ]] || { echo "A device build requires HTTPS." >&2; exit 1; }
 export CARGO_TARGET_DIR="$PWD/target"
@@ -23,6 +24,9 @@ if allowed.get("aps-environment") not in ("development","production"):
     sys.exit("The provisioning profile needs Push Notifications.")
 sign={k:allowed[k] for k in ("application-identifier","com.apple.developer.team-identifier","aps-environment")}
 sign.update({"com.apple.developer.associated-domains":[domain],"keychain-access-groups":[identifier]})
+group="group.com.wodsmith.listtoladle"
+if group not in allowed.get("com.apple.security.application-groups",[]): sys.exit("Missing shared widget group")
+sign["com.apple.security.application-groups"]=[group]
 with open(sys.argv[1],"wb") as file: plistlib.dump(sign,file)
 ' "$entitlements"
 export LADLE_APNS_ENV=sandbox
@@ -49,8 +53,9 @@ xcrun actool "$PWD/ios/Resources/Assets.xcassets" \
   --output-partial-info-plist "$stage/icons.plist"
 /usr/libexec/PlistBuddy -c "Merge '$stage/icons.plist'" "$app/Info.plist"
 plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw -expect string "$app/Info.plist" | grep -qx AppIcon
+./ios-widget.sh "$app" "$stage"
 codesign --force --sign "$LADLE_SIGN_IDENTITY" --entitlements "$entitlements" "$app"
-codesign --verify --strict "$app"
+codesign --verify --deep --strict "$app"
 mkdir "$stage/Payload"
 ditto "$app" "$stage/Payload/Ladle.app"
 ditto -c -k --keepParent "$stage/Payload" "$stage/Ladle.ipa"

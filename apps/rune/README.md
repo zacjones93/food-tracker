@@ -66,9 +66,15 @@ The cookbook searches names and tags together. Its frequency filters count disti
 
 Use **More → Manage household** for membership, invitations, roles, default household, creation, recipe settings, automatic groceries and assistant limits. Switch households in More to manage a different membership. **More → Integrations** shows personal and household Dial connections. Paste a connection link from Dial to review the requested scopes, approve, then return to Dial. Both screens require the web worker’s `/api/mobile/household` endpoint. If that endpoint is unavailable, the app offers a web fallback. These operations require a connection and never enter the offline queue. Assistant usage uses the same analytics endpoint as the web dashboard. On iOS, Subscription shows server-reported access and opens Apple subscription management or household billing on the web. Native purchases and restores are unavailable.
 
+## Tonight’s Dinner
+
+The device build includes a small and medium Home Screen widget for iOS 18 and newer. Open Rune after installing to populate the shared snapshot. If the widget was removed, add Tonight’s Dinner from the Home Screen widget gallery.
+
+Rust selects dinners from the projected workspace for today and the following seven days. Only day keys, dish names, emoji, completion flags and server recipe IDs enter the shared snapshot. The widget uses local midnights for offline updates. Sign-out clears the snapshot. Swift is confined to the WidgetKit extension and the refresh bridge in `ios/Widget`.
+
 ## Signed devices
 
-Set `LADLE_ORIGIN` to the reachable HTTPS deployment, `LADLE_PROFILE` to the absolute path of an Apple provisioning profile for `com.wodsmith.listtoladle`, and `LADLE_SIGN_IDENTITY` to the matching signing identity. The profile must allow Push Notifications and Associated Domains. Set `LADLE_VERSION` and `LADLE_BUILD_NUMBER` for the intended release. Run `./ios-device.sh` to build and sign a local IPA under `target/device`. It never uploads or installs the result. The script derives the APNs environment from the profile. The associated domain is `listtoladle.com`.
+Set `LADLE_ORIGIN` to the reachable HTTPS deployment, `LADLE_PROFILE` to the absolute path of an Apple provisioning profile for `com.wodsmith.listtoladle`, and `LADLE_SIGN_IDENTITY` to the matching signing identity. The app profile must allow Push Notifications and Associated Domains. Set `LADLE_WIDGET_PROFILE` to the absolute path of the profile for `com.wodsmith.listtoladle.widget`. Both profiles must include the shared app group `group.com.wodsmith.listtoladle`. Set `LADLE_VERSION` and `LADLE_BUILD_NUMBER` for the intended release. Run `./ios-device.sh` to build and sign a local IPA under `target/device`. It never uploads or installs the result. The script derives the APNs environment from the profile. The associated domain is `listtoladle.com`.
 
 ## Data and recovery
 

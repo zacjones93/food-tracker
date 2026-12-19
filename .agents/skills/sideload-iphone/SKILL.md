@@ -11,9 +11,9 @@ Use this workflow when the user requests an install. Keep the existing bundle ID
 
 Run `xcrun devicectl list devices`. Set `device` to the requested paired iPhone's identifier. Resolve ambiguity before installing. Check `xcrun devicectl device info details --device "$device"` for the hardware UDID and Developer Mode. Check the existing version with `xcrun devicectl device info apps --device "$device"`. If unavailable, check Wi-Fi, pairing and unlock state.
 
-Use only the Rune app in `apps/rune`. Check the working tree and read `apps/rune/README.md`. Confirm the intended origin and use `https://listtoladle.com` for production. The archive must contain `Ladle.app/list-to-ladle`.
+Use only the Rune app in `apps/rune`. Check the working tree and read `apps/rune/README.md`. Confirm the intended origin and use `https://listtoladle.com` for production. The archive must contain `Ladle.app/list-to-ladle` and `Ladle.app/PlugIns/FoodTrackerWidget.appex`. Verify both signatures, matching versions, device coverage and the shared `group.com.wodsmith.listtoladle` entitlement.
 
-From `apps/rune`, export `LADLE_ORIGIN`, `LADLE_PROFILE` (absolute development profile path), `LADLE_SIGN_IDENTITY` (matching SHA-1 from `security find-identity -v -p codesigning`), `LADLE_VERSION` and `LADLE_BUILD_NUMBER`. Compare the certificate with DeveloperCertificates in the decoded profile. Require Push Notifications and Associated Domains. Run `./ios-device.sh`.
+From `apps/rune`, export `LADLE_ORIGIN`, `LADLE_PROFILE` (absolute development profile path), `LADLE_WIDGET_PROFILE` (profile for `com.wodsmith.listtoladle.widget`), `LADLE_SIGN_IDENTITY` (matching SHA-1 from `security find-identity -v -p codesigning`), `LADLE_VERSION` and `LADLE_BUILD_NUMBER`. Compare the certificate with DeveloperCertificates in the decoded profile. Require Push Notifications and Associated Domains. Run `./ios-device.sh`.
 
 Verify `target/device/Ladle.app`, its compiled origin, sandbox APNs and `applinks:listtoladle.com`. Use the device app directly.
 
