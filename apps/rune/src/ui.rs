@@ -3,11 +3,16 @@ use rune::{
     Color, Cx, El, Family, Icon, ScrollSpec, TextEdit, TextStyle, col, el, hex, icon, row, text,
     text_input,
 };
+#[cfg(debug_assertions)]
 use serde_json::json;
 
 macro_rules! symbol{
     ($name:ident,$path:literal)=>{pub static $name:Icon=Icon{name:stringify!($name),view:24.,body:concat!("<path fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='",$path,"'/>")};}
 }
+symbol!(
+    CART,
+    "M2 3H5L8 16H19L22 7H6M10 20A1 1 0 1 1 8 20A1 1 0 1 1 10 20M19 20A1 1 0 1 1 17 20A1 1 0 1 1 19 20"
+);
 symbol!(PLUS, "M12 4V20M4 12H20");
 symbol!(BACK, "M15 4L7 12L15 20");
 symbol!(DOWN, "M5 9L12 16L19 9");
@@ -268,7 +273,7 @@ impl Theme {
             "Offline".into()
         } else if !s.ledger.queue.is_empty() {
             format!("{} pending", s.ledger.queue.len())
-        } else if s.busy_sync {
+        } else if s.background.is_some() {
             "Syncing".into()
         } else {
             "Synced".into()
@@ -372,6 +377,7 @@ fn destination(s: &State, t: Theme) -> Page {
     }
     match s.screen {
         Screen::Home => match s.tab {
+            Tab::Groceries => crate::kitchen::shopping(s, t),
             Tab::Plan => crate::planner::schedule(s, t),
             Tab::Recipes => crate::library::recipes(s, t),
             Tab::Assistant => crate::assistant::conversation(s, t),
@@ -448,7 +454,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     }
     if !s.message.is_empty() {
         let mut note = col().w_full().px(14.).child(t.small(&s.message));
-        if s.authenticated() && !s.ledger.queue.is_empty() && !s.offline && !s.busy_sync {
+        if s.authenticated() && !s.ledger.queue.is_empty() && !s.offline && s.background.is_none() {
             note = note.child(t.link("Discard failed change", |s| s.resolve(false)))
         }
         root = root.child(note)
@@ -469,12 +475,20 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     }
     root = root.child(content);
     if s.authenticated()
+        && s.tab == Tab::Groceries
+        && s.screen == Screen::Home
+        && let Some(bar) = crate::kitchen::undo_bar(s, t)
+    {
+        root = root.child(bar)
+    }
+    if s.authenticated()
         && keyboard == 0.
         && matches!(s.screen, Screen::Home | Screen::Recipe | Screen::Week)
     {
         let mut nav = row().w_full().gap(3.).px(8.).py(5.);
         for (tab, title, image) in [
             (Tab::Plan, "Plan", &PLAN),
+            (Tab::Groceries, "Groceries", &CART),
             (Tab::Recipes, "Recipes", &BOOK),
             (Tab::Assistant, "Assistant", &STARS),
             (Tab::More, "More", &MORE),
@@ -519,15 +533,20 @@ pub fn sample(s: &mut State) {
     data["recipes"][0]["emoji"] = json!("🍝");
     data["recipes"].as_array_mut().unwrap().push(json!({"id":"p","name":"Pumpkin soup","emoji":"🍲","mealType":"Dinner","difficulty":"Easy"}));
     data["groceryItems"][0]["category"] = json!("Pantry");
+    data["permissions"] = json!(["edit_schedules"]);
     data["aiEnabled"] = json!(true);
     data["entitlements"] = json!({"features":{"aiAssistant":true}});
     s.data = data.clone();
-    s.ledger.server = data;
+    std::sync::Arc::make_mut(&mut s.ledger).server = data;
     s.week = "w".into();
 }
 #[cfg(debug_assertions)]
 pub const SCENES: &[(&str, fn(&mut State))] = &[
     ("plan", sample),
+    ("shopping", |s| {
+        sample(s);
+        s.home(Tab::Groceries)
+    }),
     ("week", |s| {
         sample(s);
         s.open(Screen::Week)

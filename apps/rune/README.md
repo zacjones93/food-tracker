@@ -1,6 +1,6 @@
 # List To Ladle for Rune
 
-This is the native Rust client. Rune draws the planner, cookbook, chat and account screens. On iOS a small Swift bridge presents UIKit action sheets and talks to StoreKit 2. The app reuses the logo, app icon and privacy manifest in the neighboring mobile project. It does not require the SwiftUI app to be built.
+The mobile client is written in Rust with Rune. Its icons, logo and privacy manifest live under `ios/Resources`. The planner highlights tonight’s dinner, today's meals and unfinished prep for the next seven days. Groceries remembers your shopping week and cart visibility per household. Tap to check off an item, undo the last change, or use Edit list to manage the week's groceries.
 
 ## Run locally
 
@@ -50,7 +50,7 @@ cargo run --locked -- --scene week --snap /tmp/ladle-week.png
 SIMCTL_CHILD_LADLE_PREVIEW=week-menu xcrun simctl launch --terminate-running-process booted com.listtoladle.rune.dev
 ```
 
-Debug scenes include `plan`, `week`, `week-menu`, `groceries`, `recipes`, `picker`, `new-week` and `calendar`. They use test data and skip workspace sync. Relaunch without the preview variable to return to the regular sign-in flow. The simulator preview variable is ignored by device and release builds.
+Debug scenes include `plan`, `week`, `week-menu`, `shopping`, `groceries`, `recipes`, `picker`, `new-week` and `calendar`. They use test data and skip workspace sync. Relaunch without the preview variable to return to the regular sign-in flow. The simulator preview variable is ignored by device and release builds.
 
 With a disposable local database running, `cargo test --locked local_d1_round_trip -- --ignored` registers a new test household, loads the workspace, syncs a week and a dependent grocery item, and signs out. This test requires a localhost origin. It leaves the test household in the local database. Run `cargo test --locked -- --include-ignored --test-threads=1` with that same local server to also test creating households, role changes, accepting an invitation and changing preferences across two synthetic accounts.
 
@@ -64,7 +64,7 @@ The interaction tests drive Rune pointer events, including dragging a meal onto 
 
 The cookbook searches names and tags together. Its frequency filters count distinct scheduled weeks, including archived weeks. The Made label counts completed meals separately. Public recipes from other households are read-only and can be remixed. Household settings control cookbook visibility, the default sharing level for new recipes, and automatic grocery additions. Remixes start private.
 
-Use **More → Manage household** for membership, invitations, roles, default household, creation, recipe settings, automatic groceries and assistant limits. Switch households in More to manage a different membership. **More → Integrations** shows personal and household Dial connections. Paste a connection link from Dial to review the requested scopes, approve, then return to Dial. Both screens require the web worker’s `/api/mobile/household` endpoint. If that endpoint is unavailable, the app offers a web fallback. These operations require a connection and never enter the offline queue. Assistant usage uses the same analytics endpoint as the web dashboard. On iOS, subscription management uses StoreKit. Use the web app for Stripe billing.
+Use **More → Manage household** for membership, invitations, roles, default household, creation, recipe settings, automatic groceries and assistant limits. Switch households in More to manage a different membership. **More → Integrations** shows personal and household Dial connections. Paste a connection link from Dial to review the requested scopes, approve, then return to Dial. Both screens require the web worker’s `/api/mobile/household` endpoint. If that endpoint is unavailable, the app offers a web fallback. These operations require a connection and never enter the offline queue. Assistant usage uses the same analytics endpoint as the web dashboard. On iOS, Subscription shows server-reported access and opens Apple subscription management or household billing on the web. Native purchases and restores are unavailable.
 
 ## Signed devices
 
@@ -76,4 +76,4 @@ The platform credential store holds a random encryption key per origin. The sess
 
 ## Verification limits
 
-The simulator has a separate bundle ID. Live App Store purchases, restore, renewals, APNs delivery and associated-domain handoff need a provisioned installation and the corresponding Apple and server configuration. The StoreKit bridge finishes verified transactions after server acknowledgement and listens for unfinished transactions on future launches. Live assistant responses require the configured assistant service. Rune uses its own navigation, date grid, text and drag rendering. Short menus use native iOS action sheets. Long menus and desktop builds use scrollable Rune lists. The app refreshes on launch, foreground, connectivity changes, remote notifications, manual refresh and mutation acknowledgement. It does not run a background sync service while suspended.
+The simulator has a separate bundle ID. APNs delivery and associated-domain handoff need a provisioned installation and the corresponding Apple and server configuration. Live assistant responses require the configured assistant service. Rune uses its own navigation, date grid, text and drag rendering. All menus use scrollable Rune lists. The app refreshes on launch, foreground, connectivity changes, remote notifications, manual refresh and mutation acknowledgement. It does not run a background sync service while suspended.

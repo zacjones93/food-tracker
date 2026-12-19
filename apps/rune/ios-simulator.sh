@@ -23,6 +23,6 @@ print(next(pathlib.Path(p["manifest_path"]).parents[2] for p in json.load(sys.st
 bash "$rune_root/scripts/ios-app" --manifest-path "$PWD/Cargo.toml" -p list-to-ladle \
   --binary "$PWD/target/aarch64-apple-ios-sim/debug/list-to-ladle" \
   --name Ladle --display-name "$display_name" --bundle-id "$bundle_id" --target sim \
-  --icon "$PWD/../mobile/FoodTracker/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" \
-  --privacy-manifest "$PWD/../mobile/FoodTracker/Resources/PrivacyInfo.xcprivacy" \
+  --icon "$PWD/ios/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" \
+  --privacy-manifest "$PWD/ios/Resources/PrivacyInfo.xcprivacy" \
   --out "$output"

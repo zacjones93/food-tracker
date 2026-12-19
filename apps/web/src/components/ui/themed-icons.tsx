@@ -56,6 +56,7 @@ import {
   // External & Links
   ArrowSquareOut,
   ShareNetwork,
+  ShoppingCartSimple,
   Folder as PhosphorFolder,
 
   // Decorative
@@ -578,6 +579,14 @@ export const Folder = (props: ThemedIconProps) => (
 
 export const Forward = (props: ThemedIconProps) => (
   <ShareNetwork
+    weight={props.weight || "regular"}
+    color={props.color || "currentColor"}
+    {...props}
+  />
+);
+
+export const ShoppingCart = (props: ThemedIconProps) => (
+  <ShoppingCartSimple
     weight={props.weight || "regular"}
     color={props.color || "currentColor"}
     {...props}

@@ -10,6 +10,7 @@ import {
   BookOpen,
   ClipboardList,
   Settings2,
+  ShoppingCart,
   Sparkles,
 } from "@/components/ui/themed-icons"
 
@@ -59,6 +60,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         url: "/schedule",
         icon: Calendar,
         isActive: true,
+      },
+      {
+        title: "Groceries",
+        url: "/groceries",
+        icon: ShoppingCart,
       },
       {
         title: "Recipes",

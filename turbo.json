@@ -12,10 +12,6 @@
       ],
       "outputs": [".next/**", "!.next/cache/**"]
     },
-    "@food-tracker/mobile#build": {
-      "cache": false,
-      "outputs": []
-    },
     "build:prod": {
       "dependsOn": ["^build"],
       "inputs": [

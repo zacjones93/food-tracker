@@ -625,7 +625,7 @@ mod properties {
             offline: true,
             ..Default::default()
         };
-        s.ledger.server = json!({
+        std::sync::Arc::make_mut(&mut s.ledger).server = json!({
             "autoAddIngredientsToGrocery":auto,
             "recipes":[{"id":"r","ingredients":[{"items":["Oil","  ","Salt"]}]},{"id":"p","ingredients":[{"items":["Flour"]}]}],
             "weeks":[{"id":"w"}],"weekRecipes":[],"groceryItems":[{"weekId":"w","order":position,"name":"Tea"}]

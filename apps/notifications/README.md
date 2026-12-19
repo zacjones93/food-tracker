@@ -5,7 +5,7 @@ This Worker contains the production-shaped APNs delivery seam for the notificati
 ## Current safety state
 
 - `NOTIFICATIONS_ENABLED`, `PUSH_ENABLED`, and `PUSH_TEST_ENABLED` are `false` in both environments.
-- The iOS `PUSH_NOTIFICATIONS_AVAILABLE` Swift compilation condition is absent; notification settings are hidden and automatic APNs registration is blocked even for an entitled account.
+- Rune shows notification settings for households with push access. Device builds derive `LADLE_APNS_ENV` from the signing profile. Registration requires user permission.
 - Sandbox and production use different Worker environments, delivery queues, dead-letter queues, APNs hosts, and token rows.
 - Every provider call rechecks active team membership, the user/team push preference, the enabled device row, its bundle ID, and its APNs environment after acquiring a delivery lease.
 - A unique `(pushDeviceId, dedupeKey)` constraint makes outbox creation idempotent. A compare-and-set status/lease prevents concurrent sends and terminal-row replays. An acceptance-before-D1-commit failure can still cause an uncertain retry: the same `apnsId` and collapse ID are reused, but APNs does not promise exactly-once device presentation.
@@ -43,24 +43,15 @@ Do not enable either delivery kill switch until all items are complete:
 
 1. In Apple Developer → Certificates, Identifiers & Profiles, use the explicit App ID `com.wodsmith.listtoladle` and enable the Push Notifications capability.
 2. Create or select an APNs token-signing key with Apple Push Notifications service access. Download the `.p8` file once and record its Key ID and the account Team ID. Never commit the key.
-3. In Xcode, confirm the FoodTracker target uses bundle ID `com.wodsmith.listtoladle`, `FoodTracker/FoodTracker.entitlements`, and the Push Notifications capability.
-4. Regenerate/download signing profiles after enabling the capability. The Debug-signed app must contain `aps-environment=development`; the Release/App Store archive must contain `aps-environment=production`.
-5. Verify build settings before archiving:
+3. Follow the [Rune device build instructions](../rune/README.md) with a profile that supports push notifications. The development build uses the sandbox environment.
+4. Inspect the signed app and check the APNs environment against the embedded profile.
 
    ```bash
-   xcodebuild -project apps/mobile/FoodTracker.xcodeproj \
-     -scheme FoodTracker -configuration Release -showBuildSettings \
-     | rg 'APS_ENVIRONMENT|CODE_SIGN_ENTITLEMENTS|PRODUCT_BUNDLE_IDENTIFIER'
+   codesign -d --entitlements - apps/rune/target/device/Ladle.app
+   security cms -D -i apps/rune/target/device/Ladle.app/embedded.mobileprovision
    ```
 
-6. Export the archive/IPA and inspect the signed app, not only the source entitlement:
-
-   ```bash
-   codesign -d --entitlements :- Payload/FoodTracker.app
-   security cms -D -i Payload/FoodTracker.app/embedded.mobileprovision
-   ```
-
-7. Only for an authorized device-verification build, add `PUSH_NOTIFICATIONS_AVAILABLE` to `SWIFT_ACTIVE_COMPILATION_CONDITIONS`. Install the signed sandbox build on a user-controlled device, grant notification permission, and confirm its registration row says `sandbox`. Repeat with an authorized TestFlight/App Store build and a `production` row. Never copy a token between environments.
+5. Install the signed sandbox build on a user-controlled device, grant notification permission, and confirm its registration row says `sandbox`. Repeat with an authorized TestFlight/App Store build and a `production` row. Never copy a token between environments.
 
 ## Cloudflare provisioning and secret checklist
 

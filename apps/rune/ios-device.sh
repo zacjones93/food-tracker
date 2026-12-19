@@ -36,14 +36,14 @@ bash "$rune_root/scripts/ios-app" --manifest-path "$PWD/Cargo.toml" -p list-to-l
   --binary "$PWD/target/aarch64-apple-ios/release/list-to-ladle" \
   --name Ladle --display-name "List to Ladle" --bundle-id com.wodsmith.listtoladle \
   --version "${LADLE_VERSION:-0.1.0}" --build-number "${LADLE_BUILD_NUMBER:-1}" --target device --release \
-  --privacy-manifest "$PWD/../mobile/FoodTracker/Resources/PrivacyInfo.xcprivacy" \
+  --privacy-manifest "$PWD/ios/Resources/PrivacyInfo.xcprivacy" \
   --provisioning-profile "$LADLE_PROFILE" --no-sign --out "$CARGO_TARGET_DIR/device"
 
 output="$CARGO_TARGET_DIR/device"
 app="$output/Ladle.app"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-xcrun actool "$PWD/../mobile/FoodTracker/Resources/Assets.xcassets" \
+xcrun actool "$PWD/ios/Resources/Assets.xcassets" \
   --compile "$app" --platform iphoneos --app-icon AppIcon \
   --minimum-deployment-target "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" \
   --output-partial-info-plist "$stage/icons.plist"

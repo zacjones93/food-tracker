@@ -7,14 +7,14 @@
 
 Food Tracker is a pnpm/Turborepo monorepo. The existing Next.js application lives in `apps/web` and deploys to Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare).
 
-See [`apps/mobile/README.md`](apps/mobile/README.md) for the Swift app and [`docs/mobile-sync.md`](docs/mobile-sync.md) for the authenticated offline-sync contract.
+See [`apps/rune/README.md`](apps/rune/README.md) for the Rune app and [`docs/mobile-sync.md`](docs/mobile-sync.md) for the authenticated offline-sync contract.
 
 ## Workspace layout
 
 ```text
 apps/
   web/       Next.js, OpenNext, Wrangler, D1 migrations, and web assets
-  mobile/    Native Apple application
+  rune/      Native Rust app and iOS widget
 ```
 
 Run `pnpm install` once at the repository root. Existing root commands such as `pnpm dev`, `pnpm build`, `pnpm deploy`, and the `pnpm db:*` scripts continue to target the web application. To run a web-only command directly, use `pnpm --filter @food-tracker/web <command>`.

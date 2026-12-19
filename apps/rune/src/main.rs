@@ -3,6 +3,7 @@ mod api;
 mod assistant;
 mod cookbook;
 mod household;
+mod kitchen;
 mod library;
 mod menu;
 mod offline;
@@ -17,12 +18,14 @@ use offline::{Fields, Kind, Ledger, Mutation};
 use rune::{App, AppSpec, TextEdit, Tx, Waker, task};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use vault::{Active, Vault};
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 enum Tab {
     #[default]
     Plan,
+    Groceries,
     Recipes,
     Assistant,
     More,
@@ -77,13 +80,14 @@ struct State {
     pending: Option<task::Reply<Result<Change, String>>>,
     vault: Option<Vault>,
     cookie: String,
-    ledger: Ledger,
+    ledger: Arc<Ledger>,
     data: Value,
     message: String,
     next_retry: f64,
     offline: bool,
     expired: bool,
-    busy_sync: bool,
+    background: Option<Background>,
+    refresh_requested: bool,
     tab: Tab,
     screen: Screen,
     history: Vec<Screen>,
@@ -93,6 +97,7 @@ struct State {
     day: String,
     month: Option<time::Date>,
     groceries: bool,
+    shopping: kitchen::Shopping,
     archive: bool,
     drop_target: Option<(String, Option<String>)>,
     transfer: HashSet<String>,
@@ -113,13 +118,22 @@ struct State {
     usage: Option<(usize, Value)>,
     settings: settings::Settings,
     link: Option<String>,
-    #[cfg(target_os = "ios")]
-    store: store::Store,
 }
+struct Background {
+    base: Arc<Ledger>,
+    reply: task::Reply<Result<Change, String>>,
+}
+
 enum Change {
     Open(Vault, Option<(Active, Ledger)>),
     Session(String, Value),
-    Synced(Value),
+    MarkedSent(vault::StagedWrite),
+    Synced {
+        ledger: Ledger,
+        data: Value,
+        staged: vault::StagedWrite,
+        mapping: Option<(String, String)>,
+    },
     SignOut,
     Deleted,
     Settings(String, Value),
@@ -148,12 +162,6 @@ impl State {
         self.inputs.insert(key.into(), TextEdit::new(value));
     }
     fn open(&mut self, screen: Screen) {
-        #[cfg(target_os = "ios")]
-        if let Some(menu) = menu::menu(self, screen)
-            && self.store.show_menu(menu)
-        {
-            return;
-        }
         self.history.push(self.screen);
         self.screen = screen
     }
@@ -243,11 +251,11 @@ impl State {
             return Err("Protected storage is unavailable".into());
         }
         self.data = ledger.view();
-        self.ledger = ledger;
+        self.ledger = Arc::new(ledger);
         Ok(())
     }
     fn edit(&mut self, edits: Vec<Mutation>) -> bool {
-        let mut ledger = self.ledger.clone();
+        let mut ledger = (*self.ledger).clone();
         for edit in edits {
             ledger.enqueue(edit)
         }
@@ -268,31 +276,86 @@ impl State {
         if cfg!(debug_assertions) && self.cookie == "preview" {
             return;
         }
-        if self.pending.is_some() || !self.authenticated() || self.ledger.conflict.is_some() {
+        if !self.authenticated() || self.ledger.conflict.is_some() {
             return;
         }
-        let cookie = self.cookie.clone();
-        if !self.ledger.queue.is_empty() {
-            let mut l = self.ledger.clone();
-            l.queue[0].sent = true;
-            let mutation = l.queue[0].wire();
-            let team = self.team().to_owned();
-            if let Err(e) = self.save(l) {
-                self.message = e;
+        self.refresh_requested |= refresh;
+        if self.background.is_some() || self.pending.is_some() {
+            return;
+        }
+        let Some(vault) = self.vault.clone() else {
+            return;
+        };
+        let base = self.ledger.clone();
+        if base.queue.is_empty() {
+            if !self.refresh_requested {
                 return;
             }
-            self.busy_sync = true;
-            self.job(move || Ok(Change::Synced(api::sync(&cookie, &team, mutation)?)))
-        } else if refresh {
-            self.busy_sync = true;
-            self.job(move || {
-                let data = api::snapshot(&cookie)?;
-                Ok(Change::Session(cookie, data))
+            self.refresh_requested = false;
+        }
+        let cookie = self.cookie.clone();
+        let user = self.user().to_owned();
+        let team = self.team().to_owned();
+        let reply = task::spawn_reply("workspace sync", self.wake.clone(), move || {
+            let (ledger, mapping) = if let Some(first) = base.queue.first() {
+                // Persist the immutable mutation key before sending anything.
+                if !first.sent {
+                    let mut marked = (*base).clone();
+                    marked.queue[0].sent = true;
+                    return Ok(Change::MarkedSent(
+                        vault.stage_ledger(&user, &team, &marked)?,
+                    ));
+                }
+                let result = api::sync(&cookie, &team, first.wire())?;
+                let mut ledger = (*base).clone();
+                let mapping = ledger.accept(result)?;
+                (ledger, mapping)
+            } else {
+                let server = api::snapshot(&cookie)?;
+                if server["user"]["id"] != user || server["activeTeam"]["id"] != team {
+                    return Ok(Change::Session(cookie, server));
+                }
+                (
+                    Ledger {
+                        server,
+                        ..Default::default()
+                    },
+                    None,
+                )
+            };
+            let data = ledger.view();
+            let staged = vault.stage_ledger(&user, &team, &ledger)?;
+            Ok(Change::Synced {
+                ledger,
+                data,
+                staged,
+                mapping,
             })
+        });
+        match reply {
+            Ok(reply) => {
+                self.background = Some(Background {
+                    base: self.ledger.clone(),
+                    reply,
+                })
+            }
+            Err(_) => self.message = "Could not start workspace sync.".into(),
         }
     }
+    fn take_background(&mut self) -> Option<Result<Change, String>> {
+        let response = self.background.as_mut()?.reply.take()?;
+        let previous = self.background.take()?;
+        // Local edits replace the Arc. Retry the durable mutation key against
+        // the latest queue so a late receipt cannot erase those edits.
+        if !Arc::ptr_eq(&previous.base, &self.ledger) {
+            let _ = task::spawn("discard outdated sync", move || drop((previous, response)));
+            self.sync(true);
+            return None;
+        }
+        Some(response.unwrap_or_else(|_| Err("Request interrupted.".into())))
+    }
     fn resolve(&mut self, keep: bool) {
-        let mut l = self.ledger.clone();
+        let mut l = (*self.ledger).clone();
         if keep {
             l.keep_local()
         } else {
@@ -322,7 +385,7 @@ impl State {
                     self.settings.check_permission = true;
                     self.cookie = a.cookie;
                     self.data = l.view();
-                    self.ledger = l;
+                    self.ledger = Arc::new(l);
                     self.sync(true)
                 }
             }
@@ -336,7 +399,7 @@ impl State {
                 let mut ledger = if changed {
                     vault.load(&user, &team)?.unwrap_or_default()
                 } else {
-                    self.ledger.clone()
+                    (*self.ledger).clone()
                 };
                 ledger.server = server;
                 if changed {
@@ -357,23 +420,39 @@ impl State {
                 }
                 self.cookie = cookie;
                 self.save(ledger)?;
-                #[cfg(target_os = "ios")]
-                if changed || self.store_needs_start() {
-                    self.start_store()
-                }
                 if self.assistant_block().is_some() {
                     self.usage = None;
                     self.chat = Default::default()
                 }
                 self.sync(false)
             }
-            Change::Synced(result) => {
-                let mut ledger = self.ledger.clone();
-                let mapping = ledger.accept(result)?;
-                self.save(ledger)?;
+            Change::MarkedSent(staged) => {
+                staged.commit()?;
+                Arc::make_mut(&mut self.ledger).queue[0].sent = true;
+                self.sync(false)
+            }
+            Change::Synced {
+                ledger,
+                data,
+                staged,
+                mapping,
+            } => {
+                staged.commit()?;
+                let old_data = std::mem::replace(&mut self.data, data);
+                let old_ledger = std::mem::replace(&mut self.ledger, Arc::new(ledger));
+                let _ = task::spawn("release old workspace", move || {
+                    drop((old_data, old_ledger))
+                });
+                if mapping.is_none() {
+                    if self.assistant_block().is_some() {
+                        self.usage = None;
+                        self.chat = Default::default()
+                    }
+                }
                 if let Some((old, new)) = mapping {
                     for key in [
                         &mut self.week,
+                        &mut self.shopping.selected,
                         &mut self.recipe,
                         &mut self.entry,
                         &mut self.template,
@@ -427,36 +506,46 @@ impl State {
     }
     fn receive(&mut self, now: f64, tx: &mut Tx) -> bool {
         let mut changed = self.poll_chat() | self.poll_notifications(tx);
-        #[cfg(target_os = "ios")]
-        {
-            changed |= self.poll_store()
-        }
         if let Some(response) = self.pending.as_mut().and_then(task::Reply::take) {
             self.pending = None;
             changed = true;
-            let syncing = std::mem::take(&mut self.busy_sync);
-            self.next_retry = 0.;
             match response.unwrap_or_else(|_| Err("Request interrupted.".into())) {
                 Ok(change) => {
                     self.offline = false;
+                    if let Err(e) = self.apply(change) {
+                        self.message = e;
+                    }
+                }
+                Err(e) => self.message = e,
+            }
+            if !self.offline {
+                self.sync(false);
+            }
+        }
+        // Finish any foreground session change first. A reset drops the
+        // old household's reply without ever publishing its staged file.
+        if self.pending.is_none()
+            && let Some(response) = self.take_background()
+        {
+            changed = true;
+            self.next_retry = 0.;
+            match response {
+                Ok(change) => {
+                    self.offline = false;
+                    if self.message.starts_with("Cannot connect") {
+                        self.message.clear();
+                    }
                     if let Err(e) = self.apply(change) {
                         self.message = e
                     }
                 }
                 Err(e) => {
-                    if syncing
-                        && (e.starts_with("Sign in again")
-                            || e.starts_with("Active household changed"))
-                    {
+                    if e.starts_with("Sign in again") || e.starts_with("Active household changed") {
                         self.expired = true;
-                        #[cfg(target_os = "ios")]
-                        {
-                            self.store = Default::default()
-                        }
                         self.usage = None;
                         self.chat = Default::default();
                         self.inputs.clear();
-                    } else if syncing && e.starts_with("Cannot connect") {
+                    } else if e.starts_with("Cannot connect") {
                         self.offline = true;
                         self.next_retry = now + 15.;
                     }
@@ -486,6 +575,7 @@ impl State {
             self.open(Screen::Recipe);
             changed = true;
         }
+        changed |= self.poll_shopping(now, tx);
         changed
     }
 }
@@ -495,14 +585,17 @@ fn init() -> State {
 fn main() {
     App::new(AppSpec::<State> {
         setup: Some(|s, w| {
-            let cache=rune::ImageCache::new(w.clone());
-            s.logo=Some(cache.load(&include_bytes!("../../mobile/FoodTracker/Resources/Assets.xcassets/BrandLogo.imageset/brand-logo@3x.png")[..]));
+            let cache = rune::ImageCache::new(w.clone());
+            s.logo = Some(cache.load(
+                &include_bytes!(
+                    "../ios/Resources/Assets.xcassets/BrandLogo.imageset/brand-logo@3x.png"
+                )[..],
+            ));
             s.wake = Some(w);
             #[cfg(all(debug_assertions, target_os = "ios", target_abi = "sim"))]
             if let Ok(name) = std::env::var("LADLE_PREVIEW")
                 && let Some((_, scene)) = ui::SCENES.iter().find(|(id, _)| *id == name)
             {
-                s.start_events();
                 scene(s);
                 return;
             }
@@ -516,7 +609,7 @@ fn main() {
     })
     .on_visibility(|s, visible, _| {
         if visible {
-            s.settings.check_permission=true;
+            s.settings.check_permission = true;
             s.sync(true)
         }
     })
@@ -570,6 +663,73 @@ mod interaction {
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(frame);
+    }
+    #[test]
+    fn shop_offline_undo_switch_weeks_and_edit() {
+        let mut rt = start();
+        tap(&mut rt, "Groceries", 0.1);
+        tap(&mut rt, "cart-g", 0.2);
+        assert!(!rt.state.data["groceryItems"][0].flag("checked"));
+        tap(&mut rt, "cart-undo", 0.3);
+        assert!(rt.state.data["groceryItems"][0].flag("checked"));
+        tap(&mut rt, "shopping-weeks", 0.4);
+        tap(&mut rt, "shop-week-b", 0.5);
+        assert!(rt.find("cart-g").is_none());
+        tap(&mut rt, "edit-list", 0.6);
+        assert!(rt.state.groceries);
+        assert_eq!(rt.state.week, "b");
+        tap(&mut rt, "back", 0.7);
+        assert_eq!(rt.state.tab, Tab::Groceries);
+    }
+    #[test]
+    fn view_only_groceries_have_no_edit_controls() {
+        let mut rt = start();
+        rt.state.data["permissions"] = json!([]);
+        tap(&mut rt, "Groceries", 0.1);
+        assert!(rt.find("cart-g").is_none());
+        assert!(rt.find("edit-list").is_none());
+    }
+    #[test]
+    fn todays_dinner_opens_cached_recipe() {
+        let mut rt = start();
+        rt.state.data["weekRecipes"][0]["scheduledDate"] = json!(planner::today().to_string());
+        tap(&mut rt, "Plan", 0.1);
+        tap(&mut rt, "agenda-m", 0.2);
+        assert_eq!(rt.state.screen, Screen::Recipe);
+        assert_eq!(rt.state.recipe, "r");
+    }
+    #[test]
+    fn cached_navigation_and_foreground_requests_continue_during_refresh() {
+        let mut rt = start();
+        rt.state.offline = false;
+        let (release, wait) = std::sync::mpsc::channel();
+        rt.state.background = Some(Background {
+            base: rt.state.ledger.clone(),
+            reply: task::spawn_reply("delayed refresh", None, move || {
+                wait.recv().unwrap();
+                Err("outdated response".into())
+            })
+            .unwrap(),
+        });
+        tap(&mut rt, "week-w", 0.1);
+        tap(&mut rt, "add-2026-12-14", 0.2);
+        assert_eq!(rt.state.screen, Screen::RecipePicker);
+        tap(&mut rt, "recipe-p", 0.3);
+        rt.state.job(|| Err("foreground".into()));
+        assert!(rt.state.pending.is_some());
+        assert!(rt.state.background.is_some());
+        release.send(()).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while rt.state.background.is_some() {
+            assert!(std::time::Instant::now() < deadline);
+            assert!(rt.state.take_background().is_none());
+            std::thread::yield_now();
+        }
+        assert_eq!(rt.state.ledger.queue.len(), 1);
+        assert_eq!(
+            rt.state.data["weekRecipes"][1]["scheduledDate"],
+            "2026-12-14"
+        );
     }
     #[test]
     fn add_recipe_to_a_specific_day_offline() {

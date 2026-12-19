@@ -1,4 +1,4 @@
-//! A single action list supplies UIKit sheets and the Rune desktop fallback.
+//! Shared Rune action lists for every platform.
 use crate::{
     Fields, Kind, Screen, State,
     library::{SORT, attribute, options},

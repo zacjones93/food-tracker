@@ -14,6 +14,22 @@ use std::{
 };
 use uuid::Uuid;
 
+// A worker can flush a replacement without publishing a stale snapshot.
+pub struct StagedWrite {
+    temp: PathBuf,
+    path: PathBuf,
+}
+impl StagedWrite {
+    pub fn commit(self) -> Result<(), String> {
+        fs::rename(&self.temp, &self.path).map_err(storage_error)
+    }
+}
+impl Drop for StagedWrite {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.temp);
+    }
+}
+
 #[derive(Clone)]
 pub struct Vault {
     cipher: XChaCha20Poly1305,
@@ -82,6 +98,17 @@ impl Vault {
             .map_err(|_| "Incompatible workspace. Your pending edits were not overwritten.".into())
     }
     fn write(&self, name: &str, data: &impl Serialize) -> Result<(), String> {
+        self.stage(name, data)?.commit()
+    }
+    pub fn stage_ledger(
+        &self,
+        user: &str,
+        team: &str,
+        ledger: &Ledger,
+    ) -> Result<StagedWrite, String> {
+        self.stage(&format!("{}/{}", hash(user), hash(team)), ledger)
+    }
+    fn stage(&self, name: &str, data: &impl Serialize) -> Result<StagedWrite, String> {
         let path = self.root.join(name);
         let parent = path.parent().ok_or("Invalid workspace location")?;
         fs::create_dir_all(parent).map_err(storage_error)?;
@@ -98,17 +125,12 @@ impl Vault {
             )
             .map_err(storage_error)?;
         let temp = parent.join(Uuid::new_v4().to_string());
-        let result = (|| {
-            let mut file = fs::File::create_new(&temp)?;
-            file.write_all(&nonce)?;
-            file.write_all(&ciphertext)?;
-            file.sync_all()?;
-            fs::rename(&temp, &path)
-        })();
-        if result.is_err() {
-            let _ = fs::remove_file(temp);
-        }
-        result.map_err(storage_error)
+        let mut file = fs::File::create_new(&temp).map_err(storage_error)?;
+        let staged = StagedWrite { temp, path };
+        file.write_all(&nonce).map_err(storage_error)?;
+        file.write_all(&ciphertext).map_err(storage_error)?;
+        file.sync_all().map_err(storage_error)?;
+        Ok(staged)
     }
     pub fn active(&self) -> Result<Option<Active>, String> {
         self.read("active")
@@ -142,6 +164,19 @@ impl Vault {
     pub fn save(&self, user: &str, team: &str, ledger: &Ledger) -> Result<(), String> {
         self.write(&format!("{}/{}", hash(user), hash(team)), ledger)
     }
+    pub fn shopping(&self, user: &str, team: &str) -> Option<crate::kitchen::Shopping> {
+        self.read(&format!("{}/shop-{}", hash(user), hash(team)))
+            .ok()
+            .flatten()
+    }
+    pub fn save_shopping(
+        &self,
+        user: &str,
+        team: &str,
+        prefs: &crate::kitchen::Shopping,
+    ) -> Result<(), String> {
+        self.write(&format!("{}/shop-{}", hash(user), hash(team)), prefs)
+    }
     pub fn installation(&self) -> Result<String, String> {
         if let Some(id) = self.read("installation")? {
             return Ok(id);
@@ -155,6 +190,74 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "creates a test household on the local development stack"]
+    fn background_refresh_and_edit_round_trip() {
+        use crate::{Fields, Kind, Mutation, State, api};
+        use serde_json::json;
+        assert!(api::origin().unwrap().starts_with("http://localhost:"));
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let vault = Vault::with(root.clone(), Credentials::memory()).unwrap();
+        let cookie = api::sign_in(&json!({
+            "action":"register","firstName":"Sync","lastName":"Test",
+            "email":format!("{}@example.test", Uuid::new_v4()),
+            "password":Uuid::new_v4().to_string()
+        }))
+        .unwrap();
+        let mut state = State {
+            cookie,
+            vault: Some(vault.clone()),
+            ..Default::default()
+        };
+        state
+            .save(Ledger {
+                server: api::snapshot(&state.cookie).unwrap(),
+                ..Default::default()
+            })
+            .unwrap();
+        state.sync(true);
+        assert!(state.background.is_some());
+        let week = Mutation::create(
+            Kind::Week,
+            json!({"name":"In progress","status":"upcoming"}),
+        );
+        state.week = week.id.clone();
+        assert!(state.edit(vec![week]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while state.background.is_some() {
+            assert!(std::time::Instant::now() < deadline);
+            if let Some(result) = state.take_background() {
+                state.apply(result.unwrap()).unwrap();
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+        let saved = vault.load(state.user(), state.team()).unwrap().unwrap();
+        assert!(saved.queue.is_empty());
+        assert_eq!(saved.server.rows("weeks").len(), 1);
+        assert_eq!(saved.server["weeks"][0]["id"], state.week);
+        assert_eq!(state.data["weeks"][0]["name"], "In progress");
+        api::call(&state.cookie, "POST", "", json!({"action":"logout"})).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn dropping_a_delayed_refresh_preserves_newer_edits() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let vault = Vault::with(root.clone(), Credentials::memory()).unwrap();
+        let mut ledger = Ledger::default();
+        ledger.server = serde_json::json!({"name":"old"});
+        let staged = vault.stage_ledger("me", "a", &ledger).unwrap();
+        assert!(vault.load("me", "a").unwrap().is_none());
+        ledger.server["name"] = serde_json::json!("edited");
+        vault.save("me", "a", &ledger).unwrap();
+        drop(staged);
+        assert_eq!(
+            vault.load("me", "a").unwrap().unwrap().server,
+            ledger.server
+        );
+        assert_eq!(fs::read_dir(root.join(hash("me"))).unwrap().count(), 1);
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn encrypted_files_are_bound_to_account_and_team() {
         let root = std::env::temp_dir().join(Uuid::new_v4().to_string());

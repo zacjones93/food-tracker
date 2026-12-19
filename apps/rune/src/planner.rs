@@ -7,7 +7,7 @@ use time::{Date, Duration, OffsetDateTime, macros::format_description};
 pub fn date(s: &str) -> Option<Date> {
     Date::parse(s.get(..10)?, format_description!("[year]-[month]-[day]")).ok()
 }
-fn today() -> Date {
+pub(crate) fn today() -> Date {
     OffsetDateTime::now_local()
         .unwrap_or_else(|_| OffsetDateTime::now_utc())
         .date()
@@ -429,6 +429,7 @@ pub fn schedule(s: &State, t: Theme) -> Page {
         "Decide once, then cook from a clear plan.",
         s,
     ));
+    crate::kitchen::agenda(s, t, &mut p, available);
     if !available {
         p.add(t.small("Your household has used all its free weeks."));
         #[cfg(target_os = "ios")]

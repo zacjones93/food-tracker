@@ -227,11 +227,17 @@ export const getWeeksAction = createServerAction()
         name: true,
         emoji: true,
         status: true,
+        startDate: true,
+        endDate: true,
       },
       with: {
         recipes: {
           columns: {
             id: true,
+            made: true,
+            order: true,
+            scheduledDate: true,
+            scheduledForWeekRecipeId: true,
           },
           with: {
             recipe: {

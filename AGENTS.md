@@ -2,6 +2,10 @@
 
 This document provides comprehensive context and guidelines for AI assistants working on this project.
 
+## Mobile development
+
+Use Rust and Rune in `apps/rune` for all mobile work. Keep app code, menus, assets, and device builds in this client. Do not add Swift files, a second iOS application, or a separate Xcode app target. For a device install, use `apps/rune/ios-device.sh` and verify that the installed executable is `Ladle.app/list-to-ladle`.
+
 ## Project Overview
 
 This is a comprehensive, production-ready Next.js SaaS template designed to run on Cloudflare Workers with OpenNext. It includes authentication, team management, billing, and other common SaaS features needed to launch a modern web application.
