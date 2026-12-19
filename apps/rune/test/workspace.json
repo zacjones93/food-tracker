@@ -1,0 +1,49 @@
+{
+  "activeTeam": { "id": "home", "name": "Home" },
+  "teams": [{ "id": "home", "name": "Home" }],
+  "weeks": [
+    {
+      "id": "w",
+      "name": "This week",
+      "status": "current",
+      "updatedAt": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "r",
+      "name": "Lemon pasta",
+      "recipeBody": "Toss with lemon and oil.",
+      "ingredients": [{ "title": "Pasta", "items": ["Spaghetti", "Lemon"] }],
+      "updatedAt": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "weekRecipes": [
+    {
+      "id": "m",
+      "recipeId": "r",
+      "weekId": "w",
+      "made": false,
+      "scheduledDate": "2026-12-14T00:00:00Z",
+      "updatedAt": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "groceryItems": [
+    {
+      "id": "g",
+      "name": "Spaghetti",
+      "weekId": "w",
+      "checked": true,
+      "updatedAt": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "recipeBooks": [],
+  "groceryTemplates": [
+    {
+      "id": "t",
+      "name": "Pantry staples",
+      "template": [{ "category": "Pantry", "items": [{ "name": "Oil" }] }]
+    }
+  ],
+  "versions": [{ "entityId": "g", "entityType": "groceryItem", "version": 4 }]
+}
