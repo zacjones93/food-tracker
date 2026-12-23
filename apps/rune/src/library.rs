@@ -522,25 +522,6 @@ pub fn detail(s: &State, t: Theme) -> Page {
                 t.primary("Add to meal plan", |s| s.open(Screen::WeekPicker))
                     .key("add-to-plan"),
             );
-            let mut history: Vec<_> = s
-                .data
-                .rows("weeks")
-                .iter()
-                .filter(|w| {
-                    s.data
-                        .rows("weekRecipes")
-                        .iter()
-                        .any(|m| m["weekId"] == w["id"] && m["recipeId"] == s.recipe)
-                })
-                .collect();
-            history.sort_by_key(|w| std::cmp::Reverse(w.str("startDate")));
-            if !history.is_empty() {
-                p.add(t.heading("Meal plan history"));
-                for w in history {
-                    let id = w.str("id").to_owned();
-                    p.add(t.route(w.str("name"), move |s| s.select_week(id.clone())))
-                }
-            }
             if !items(r).is_empty() {
                 p.add(t.heading("Ingredients"));
                 for group in r.rows("ingredients") {
@@ -571,6 +552,25 @@ pub fn detail(s: &State, t: Theme) -> Page {
                     } else {
                         p.add(t.label(line.replace("**", "")).selectable(true))
                     }
+                }
+            }
+            let mut history: Vec<_> = s
+                .data
+                .rows("weeks")
+                .iter()
+                .filter(|w| {
+                    s.data
+                        .rows("weekRecipes")
+                        .iter()
+                        .any(|m| m["weekId"] == w["id"] && m["recipeId"] == s.recipe)
+                })
+                .collect();
+            history.sort_by_key(|w| std::cmp::Reverse(w.str("startDate")));
+            if !history.is_empty() {
+                p.add(t.heading("Meal plan history"));
+                for w in history {
+                    let id = w.str("id").to_owned();
+                    p.add(t.route(w.str("name"), move |s| s.select_week(id.clone())))
                 }
             }
         }
