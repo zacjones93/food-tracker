@@ -48,6 +48,22 @@ output="$CARGO_TARGET_DIR/device"
 app="$output/Ladle.app"
 # The app is iPhone only. The bundler declares iPad support by default.
 plutil -replace UIDeviceFamily -json '[1]' "$app/Info.plist"
+# Xcode records these for its own builds. Export and App Store checks need them.
+python3 - "$app/Info.plist" <<'PY'
+import pathlib, plistlib, subprocess, sys
+def run(*command): return subprocess.check_output(command, text=True).strip()
+def sdk(key): return run("xcrun", "--sdk", "iphoneos", "--show-sdk-"+key)
+path = pathlib.Path(sys.argv[1])
+info = plistlib.loads(path.read_bytes())
+xcode, build = (line.split()[-1] for line in run("xcodebuild", "-version").splitlines())
+major, minor, patch = (xcode.split(".")+["0", "0"])[:3]
+info.update(CFBundleSupportedPlatforms=["iPhoneOS"], DTPlatformName="iphoneos",
+    DTPlatformVersion=sdk("version"), DTPlatformBuild=sdk("build-version"),
+    DTSDKName="iphoneos"+sdk("version"), DTSDKBuild=sdk("build-version"),
+    DTXcode=f"{int(major):02}{minor}{patch}", DTXcodeBuild=build,
+    DTCompiler="com.apple.compilers.llvm.clang.1_0", BuildMachineOSBuild=run("sw_vers", "-buildVersion"))
+path.write_bytes(plistlib.dumps(info))
+PY
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 xcrun actool "$PWD/ios/Resources/Assets.xcassets" \
