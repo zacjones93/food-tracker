@@ -16,6 +16,11 @@ symbol!(
 symbol!(PLUS, "M12 4V20M4 12H20");
 symbol!(BACK, "M15 4L7 12L15 20");
 symbol!(DOWN, "M5 9L12 16L19 9");
+symbol!(UP, "M5 15L12 8L19 15");
+symbol!(
+    TRASH,
+    "M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17"
+);
 symbol!(NEXT, "M9 5L16 12L9 19");
 symbol!(
     PLAN,
@@ -493,6 +498,10 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             (Tab::Assistant, "Assistant", &STARS),
             (Tab::More, "More", &MORE),
         ] {
+            // App Review: households without the assistant see no locked feature.
+            if tab == Tab::Assistant && s.assistant_hidden() {
+                continue;
+            }
             let active = s.tab == tab;
             let color = if active { t.accent } else { t.secondary };
             nav = nav.child(
@@ -531,6 +540,10 @@ pub fn sample(s: &mut State) {
         .unwrap()
         .push(json!({"id":"b","status":"upcoming","name":"Holiday week","emoji":"🎄"}));
     data["recipes"][0]["emoji"] = json!("🍝");
+    data["recipes"][0]["ingredients"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"title":"Sauce","items":["Olive oil","Garlic"]}));
     data["recipes"].as_array_mut().unwrap().push(json!({"id":"p","name":"Pumpkin soup","emoji":"🍲","mealType":"Dinner","difficulty":"Easy"}));
     data["groceryItems"][0]["category"] = json!("Pantry");
     data["permissions"] = json!(["edit_schedules"]);
@@ -564,6 +577,19 @@ pub const SCENES: &[(&str, fn(&mut State))] = &[
     ("recipes", |s| {
         sample(s);
         s.home(Tab::Recipes)
+    }),
+    ("sections", |s| {
+        sample(s);
+        s.home(Tab::Recipes);
+        s.recipe = "r".into();
+        s.open(Screen::Recipe);
+        s.recipe_form(true, false)
+    }),
+    ("recipe", |s| {
+        sample(s);
+        s.home(Tab::Recipes);
+        s.recipe = "r".into();
+        s.open(Screen::Recipe)
     }),
     ("picker", |s| {
         sample(s);

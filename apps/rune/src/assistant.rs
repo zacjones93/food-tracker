@@ -99,6 +99,12 @@ pub enum AssistantBlock {
 }
 
 impl State {
+    pub fn assistant_hidden(&self) -> bool {
+        matches!(
+            self.assistant_block(),
+            Some(AssistantBlock::Plan | AssistantBlock::Policy)
+        )
+    }
     pub fn assistant_block(&self) -> Option<AssistantBlock> {
         if !self.feature("aiAssistant") {
             Some(AssistantBlock::Plan)
@@ -480,16 +486,12 @@ pub fn conversation(s: &State, t: Theme) -> Page {
     if let Some(block) = s.assistant_block() {
         p.add(t.title("Assistant unavailable"));
         p.add(t.label(match block {
-            AssistantBlock::Plan => "Ladle requires List To Ladle Pro. Ask your household owner about upgrading.",
+            AssistantBlock::Plan => "Ladle is not included with this household.",
             AssistantBlock::Policy if s.data.rows("permissions").iter().any(|p| p == "edit_team_settings") =>
                 "Ladle is turned off. Enable the assistant in household settings on the web, then refresh here.",
             AssistantBlock::Policy => "Ladle is turned off for this household. Ask an administrator to enable the assistant in household settings.",
             AssistantBlock::Refresh => "Connect and refresh to check your household’s assistant settings.",
         }));
-        #[cfg(target_os = "ios")]
-        if block == AssistantBlock::Plan {
-            p.add(t.route("View subscription", State::open_plans));
-        }
         if s.data.rows("teams").len() > 1 {
             p.add(t.route("Switch household", |s| s.home(Tab::More)));
         }

@@ -433,7 +433,7 @@ pub fn schedule(s: &State, t: Theme) -> Page {
     if !available {
         p.add(t.small("Your household has used all its free weeks."));
         #[cfg(target_os = "ios")]
-        p.add(t.link("View plans", State::open_plans))
+        p.add(t.link("View subscription", State::open_plans))
     }
     for (status, title) in [
         ("current", "Current"),

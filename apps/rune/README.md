@@ -50,7 +50,7 @@ cargo run --locked -- --scene week --snap /tmp/ladle-week.png
 SIMCTL_CHILD_LADLE_PREVIEW=week-menu xcrun simctl launch --terminate-running-process booted com.listtoladle.rune.dev
 ```
 
-Debug scenes include `plan`, `week`, `week-menu`, `shopping`, `groceries`, `recipes`, `picker`, `new-week` and `calendar`. They use test data and skip workspace sync. Relaunch without the preview variable to return to the regular sign-in flow. The simulator preview variable is ignored by device and release builds.
+Debug scenes include `plan`, `week`, `week-menu`, `shopping`, `groceries`, `recipes`, `recipe`, `sections`, `picker`, `new-week` and `calendar`. They use test data and skip workspace sync. Relaunch without the preview variable to return to the regular sign-in flow. The simulator preview variable is ignored by device and release builds.
 
 With a disposable local database running, `cargo test --locked local_d1_round_trip -- --ignored` registers a new test household, loads the workspace, syncs a week and a dependent grocery item, and signs out. This test requires a localhost origin. It leaves the test household in the local database. Run `cargo test --locked -- --include-ignored --test-threads=1` with that same local server to also test creating households, role changes, accepting an invitation and changing preferences across two synthetic accounts.
 
@@ -62,9 +62,9 @@ The interaction tests drive Rune pointer events, including dragging a meal onto 
 
 ## Web and native behavior
 
-The cookbook searches names and tags together. Its frequency filters count distinct scheduled weeks, including archived weeks. The Made label counts completed meals separately. Public recipes from other households are read-only and can be remixed. Household settings control cookbook visibility, the default sharing level for new recipes, and automatic grocery additions. Remixes start private.
+The cookbook searches names and tags together. Its frequency filters count distinct scheduled weeks, including archived weeks. The Made label counts completed meals separately. Public recipes from other households are read-only and can be remixed. Household settings control cookbook visibility, the default sharing level for new recipes, and automatic grocery additions. Remixes start private. The recipe editor groups ingredients into sections that can be named, reordered and removed. Sections without ingredients are not saved.
 
-Use **More → Manage household** for membership, invitations, roles, default household, creation, recipe settings, automatic groceries and assistant limits. Switch households in More to manage a different membership. **More → Integrations** shows personal and household Dial connections. Paste a connection link from Dial to review the requested scopes, approve, then return to Dial. Both screens require the web worker’s `/api/mobile/household` endpoint. If that endpoint is unavailable, the app offers a web fallback. These operations require a connection and never enter the offline queue. Assistant usage uses the same analytics endpoint as the web dashboard. On iOS, Subscription shows server-reported access and opens Apple subscription management or household billing on the web. Native purchases and restores are unavailable.
+Use **More → Manage household** for membership, invitations, roles, default household, creation, recipe settings, automatic groceries and assistant limits. Switch households in More to manage a different membership. **More → Integrations** shows personal and household Dial connections. Paste a connection link from Dial to review the requested scopes, approve, then return to Dial. Both screens require the web worker’s `/api/mobile/household` endpoint. If that endpoint is unavailable, the app offers a web fallback. These operations require a connection and never enter the offline queue. Assistant usage uses the same analytics endpoint as the web dashboard. On iOS, Subscription shows server-reported access without billing links, because App Review treats the app as a free companion. Households without assistant access do not see the Assistant tab. Native purchases and restores are unavailable.
 
 ## Tonight’s Dinner
 
@@ -75,6 +75,10 @@ Rust selects dinners from the projected workspace for today and the following se
 ## Signed devices
 
 Set `LADLE_ORIGIN` to the reachable HTTPS deployment, `LADLE_PROFILE` to the absolute path of an Apple provisioning profile for `com.wodsmith.listtoladle`, and `LADLE_SIGN_IDENTITY` to the matching signing identity. The app profile must allow Push Notifications and Associated Domains. Set `LADLE_WIDGET_PROFILE` to the absolute path of the profile for `com.wodsmith.listtoladle.widget`. Both profiles must include the shared app group `group.com.wodsmith.listtoladle`. Set `LADLE_VERSION` and `LADLE_BUILD_NUMBER` for the intended release. Run `./ios-device.sh` to build and sign a local IPA under `target/device`. It never uploads or installs the result. The script derives the APNs environment from the profile. The associated domain is `listtoladle.com`.
+
+## App Store
+
+Set the variables above with development profiles, plus `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect API key with the Admin role. Run `./ios-app-store.sh`. It builds the production app, then has Xcode re-sign the archive for distribution and writes the IPA to `target/app-store`. `LADLE_BUILD_NUMBER` must be higher than the last upload. Follow the [launch runbook](../../docs/app-store-launch-runbook.md) before uploading.
 
 ## Data and recovery
 

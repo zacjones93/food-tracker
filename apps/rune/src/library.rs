@@ -200,25 +200,71 @@ impl State {
         self.set("Recipe link", r.str("recipeLink"));
         self.set("Page", r.str("page"));
         self.set("Instructions", r.str("recipeBody"));
-        let mut lines = Vec::new();
-        for group in r.rows("ingredients") {
-            if !group.str("title").is_empty() {
-                lines.push(format!("# {}", group.str("title")))
-            }
-            lines.extend(
-                group
-                    .rows("items")
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_string),
-            );
-        }
-        self.set("Ingredients", &lines.join("\n"));
+        self.load_sections(r.rows("ingredients"));
         self.draft = json!({"id":if edit{r.str("id")}else{""},"sourceRecipeId":if remix{r["id"].clone()}else{r["sourceRecipeId"].clone()},
             "visibility":if edit{r["visibility"].as_str().unwrap_or("private")}else if remix {"private"}else{self.data["defaultRecipeVisibility"].as_str().unwrap_or("private")},
             "recipeType":r["recipeType"].as_str().unwrap_or("standard"),"mealType":r["mealType"].as_str().unwrap_or("Dinner"),
             "difficulty":r["difficulty"].as_str().unwrap_or("Easy"),"recipeBookId": if crate::menu::writable(self,&r){r["recipeBookId"].clone()}else{Value::Null}});
         self.open(Screen::RecipeEditor)
+    }
+    fn load_sections(&mut self, groups: &[Value]) {
+        self.sections = groups.len();
+        for (i, group) in groups.iter().enumerate() {
+            let items: Vec<_> = group
+                .rows("items")
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            self.set(&section_name(i), group.str("title"));
+            self.set(&section_items(i), &items.join("\n"));
+        }
+        if groups.is_empty() {
+            self.add_section()
+        }
+    }
+    fn add_section(&mut self) {
+        let i = self.sections;
+        self.set(&section_name(i), "");
+        self.set(&section_items(i), "");
+        self.sections += 1
+    }
+    fn swap_sections(&mut self, a: usize, b: usize) {
+        for key in [section_name, section_items] {
+            let first = self.inputs.remove(&key(a)).unwrap_or_default();
+            let second = self.inputs.insert(key(b), first).unwrap_or_default();
+            self.inputs.insert(key(a), second);
+        }
+    }
+    pub fn remove_section(&mut self, index: usize) {
+        for i in index + 1..self.sections {
+            self.swap_sections(i - 1, i)
+        }
+        self.sections -= 1;
+        if self.sections == 0 {
+            self.add_section()
+        }
+    }
+    /// Sections without ingredients are dropped, matching the web editor.
+    fn ingredient_sections(&self) -> Vec<Value> {
+        (0..self.sections)
+            .filter_map(|i| {
+                let items: Vec<_> = self
+                    .field(&section_items(i))
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .collect();
+                if items.is_empty() {
+                    return None;
+                }
+                let title = self.field(&section_name(i));
+                Some(if title.is_empty() {
+                    json!({"items":items})
+                } else {
+                    json!({"title":title,"items":items})
+                })
+            })
+            .collect()
     }
     pub fn ingredient_edits<'a>(&self, items: impl Iterator<Item = &'a str>) -> Vec<Mutation> {
         let offset = crate::planner::next_order(&self.data, &self.week);
@@ -256,7 +302,7 @@ impl State {
                 .filter(|v| !v.is_empty())
                 .collect::<Vec<_>>()
         );
-        payload["ingredients"] = json!(parse_sections(self.field("Ingredients")));
+        payload["ingredients"] = json!(self.ingredient_sections());
         let change = if id.is_empty() {
             Mutation::create(Kind::Recipe, payload)
         } else {
@@ -324,6 +370,58 @@ fn selector(s: &State, t: Theme, key: &'static str) -> El {
         s.open(Screen::Select)
     })
 }
+fn section_name(i: usize) -> String {
+    format!("Section {} name", i + 1)
+}
+fn section_items(i: usize) -> String {
+    format!("Section {} ingredients", i + 1)
+}
+fn sections(s: &State, t: Theme, p: &mut Page) {
+    let mut list = col().key("ingredient-sections").w_full().gap(12.);
+    p.add(t.heading("Ingredients"));
+    p.add(t.small("Put one ingredient on each line. Name a section to group them, such as Sauce."));
+    for i in 0..s.sections {
+        let n = i + 1;
+        let mut bar = row()
+            .center_y()
+            .w_full()
+            .min_h(44.)
+            .child(t.label(format!("Section {n}")).grow(1.).min_w(0.));
+        if i > 0 {
+            bar = bar.child(
+                t.tool(&format!("Move section {n} up"), &UP, move |s| {
+                    s.swap_sections(i - 1, i)
+                })
+                .key(format!("section-up-{n}")),
+            )
+        }
+        if n < s.sections {
+            bar = bar.child(
+                t.tool(&format!("Move section {n} down"), &DOWN, move |s| {
+                    s.swap_sections(i, i + 1)
+                })
+                .key(format!("section-down-{n}")),
+            )
+        }
+        bar = bar.child(
+            t.tool(&format!("Remove section {n}"), &TRASH, move |s| {
+                s.remove_section(i)
+            })
+            .key(format!("section-remove-{n}")),
+        );
+        list = list.child(
+            col()
+                .key(format!("section-{n}"))
+                .w_full()
+                .gap(8.)
+                .child(bar)
+                .child(t.form(s, &section_name(i), false))
+                .child(t.form(s, &section_items(i), true)),
+        );
+    }
+    p.add(list);
+    p.add(t.link("Add section", State::add_section).key("section-add"));
+}
 fn editor(s: &State, t: Theme) -> Page {
     let mut p = Page::new(if !s.draft.str("id").is_empty() {
         "Edit recipe"
@@ -332,7 +430,7 @@ fn editor(s: &State, t: Theme) -> Page {
     } else {
         "New recipe"
     });
-    p.action(t.link("Save", State::save_recipe));
+    p.action(t.link("Save", State::save_recipe).key("save-recipe"));
     p.add(t.heading("Recipe"));
     p.add(t.form(s, "Name", false));
     p.add(t.form(s, "Emoji", false));
@@ -340,8 +438,7 @@ fn editor(s: &State, t: Theme) -> Page {
         p.add(selector(s, t, name))
     }
     p.add(t.form(s, "Tags", false));
-    p.add(t.form(s, "Ingredients", true));
-    p.add(t.small("Put one ingredient on each line. Start a section with # and a space."));
+    sections(s, t, &mut p);
     p.add(t.form(s, "Instructions", true));
     p.add(t.heading("Source"));
     p.add(t.form(s, "Recipe link", false));
