@@ -1,6 +1,8 @@
 # List To Ladle App Store launch runbook
 
-Last verified: August 4, 2026
+Last verified: December 22, 2026
+
+Versions 1.0 and 1.1 are on the App Store. Version 1.2 is the first Rune build and adds the ingredient section editor. Build it with `apps/rune/ios-app-store.sh`. The version 1.0 details below are history, but the business-model decision and the final submission gate still apply to every version.
 
 ## Final business-model decision
 
@@ -138,11 +140,11 @@ Five current screenshots are uploaded in the iPhone 6.9-inch slot. Apple allows 
 
 Do not show real personal data, a locked Assistant tab, prices, Stripe, debug controls, localhost URLs, or unfinished notifications.
 
-## Completed Xcode and upload steps
+## Version 1.0: completed Xcode and upload steps
 
 Build 4 has already been archived, exported, uploaded, processed, and attached. No Xcode action is required for this submission unless the binary changes.
 
-## Owner steps in App Store Connect
+## Version 1.0: owner steps in App Store Connect
 
 1. Confirm the three rejected 6.5-inch screenshots have been removed and the five current 6.9-inch screenshots remain.
 2. Return to iOS App 1.0 and confirm build 4, Manual release, the saved review credentials, and the rejection-resolution notes.
@@ -156,7 +158,7 @@ Accepting a new legal agreement is an owner action. The owner explicitly authori
 
 Do not submit if any item is false:
 
-- Build 4 is selected.
+- The build intended for this version is selected.
 - The app is Free.
 - No In-App Purchase or subscription is attached.
 - No purchase, price, external checkout, or billing-management link is reachable in iOS.

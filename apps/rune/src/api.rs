@@ -148,10 +148,20 @@ fn local_d1_round_trip() {
     assert!(snapshot(&cookie).unwrap().rows("weeks").is_empty());
     l.enqueue(w);
     l.enqueue(g);
+    let sections = json!([
+        {"title":"Sauce","items":["Olive oil","Garlic"]},
+        {"items":["Salt"]}
+    ]);
+    l.enqueue(Mutation::create(
+        Kind::Recipe,
+        json!({"name":"Lemon pasta","ingredients":sections}),
+    ));
     while let Some(edit) = l.queue.first() {
         let result = sync(&cookie, l.server["activeTeam"].str("id"), edit.wire()).unwrap();
         assert!(l.accept(result).unwrap().is_some());
     }
     assert_eq!(l.server["groceryItems"][0]["name"], "Fennel");
+    let saved = snapshot(&cookie).unwrap();
+    assert_eq!(saved["recipes"][0]["ingredients"], sections);
     call(&cookie, "POST", "", json!({"action":"logout"})).unwrap();
 }

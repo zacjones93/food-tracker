@@ -25,8 +25,10 @@ for key in ("application-identifier","com.apple.developer.team-identifier"):
     sign[key] = allowed[key]
 (stage/"Widget.entitlements").write_bytes(plistlib.dumps(sign))
 meta = plistlib.loads(pathlib.Path("ios/Widget/Info.plist").read_bytes())
-for key in ("CFBundleShortVersionString","CFBundleVersion","CFBundleSupportedPlatforms","UIDeviceFamily"):
+for key in ("CFBundleShortVersionString","CFBundleVersion","CFBundleSupportedPlatforms","UIDeviceFamily",
+            "UIRequiredDeviceCapabilities"):
     if key in info: meta[key]=info[key]
+meta.update({key: value for key, value in info.items() if key.startswith("DT") or key == "BuildMachineOSBuild"})
 meta.update(CFBundleName="FoodTrackerWidget", CFBundleDisplayName="Tonight’s Dinner",
     CFBundleIdentifier=bundle, CFBundlePackageType="XPC!",CFBundleExecutable="FoodTrackerWidget",
     CFBundleInfoDictionaryVersion="6.0", MinimumOSVersion="18.0")

@@ -110,6 +110,7 @@ struct State {
     draft: Value,
     template: String,
     prep: Vec<Value>,
+    sections: usize,
     selector: String,
     filter: cookbook::Filters,
     sort: usize,
@@ -577,6 +578,10 @@ impl State {
             self.open(Screen::Recipe);
             changed = true;
         }
+        if self.tab == Tab::Assistant && self.authenticated() && self.assistant_hidden() {
+            self.home(Tab::Plan);
+            changed = true;
+        }
         changed |= self.poll_shopping(now, tx);
         #[cfg(all(target_os = "ios", not(target_abi = "sim")))]
         self.publish_dinners();
@@ -789,6 +794,67 @@ mod interaction {
             rt.state.draft["endDate"],
             (date + time::Duration::days(6)).to_string()
         );
+    }
+
+    #[test]
+    fn households_without_the_assistant_see_no_tab() {
+        let mut rt = start();
+        assert!(rt.find("Assistant").is_some());
+        rt.state.data["aiEnabled"] = json!(false);
+        tap(&mut rt, "Recipes", 0.1);
+        assert!(rt.find("Assistant").is_none());
+        rt.state.data["entitlements"] = json!({});
+        tap(&mut rt, "Groceries", 0.2);
+        assert!(rt.find("Assistant").is_none());
+    }
+
+    #[test]
+    fn edit_ingredient_sections_offline() {
+        let mut state = State {
+            offline: true,
+            ..Default::default()
+        };
+        ui::sample(&mut state);
+        state.recipe = "r".into();
+        state.open(Screen::Recipe);
+        // Removing the only section leaves a blank one to type in.
+        state.recipe_form(false, false);
+        state.set("Section 1 name", "Dough");
+        state.remove_section(0);
+        assert_eq!((state.sections, state.field("Section 1 name")), (1, ""));
+        state.back();
+        state.recipe_form(true, false);
+        // Tall enough to reach every section without scrolling.
+        let mut rt = Runtime::new(state, ui::view, (393., 2400.), Env::new(false, 2.));
+        rt.frame(0.1);
+        let press = |rt: &mut Runtime<State>, key: &str, frame: f64| {
+            let (x, y) = rt.find(key).unwrap_or_else(|| panic!("Missing {key}"));
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+            rt.frame(frame)
+        };
+        press(&mut rt, "section-up-2", 0.2);
+        press(&mut rt, "section-add", 0.3);
+        rt.state.set("Section 3 name", " Topping ");
+        rt.state.set("Section 3 ingredients", "Basil\n\n Parmesan ");
+        press(&mut rt, "section-add", 0.4);
+        rt.state.set("Section 4 name", "Empty");
+        rt.frame(0.5);
+        press(&mut rt, "section-remove-2", 0.6);
+        press(&mut rt, "section-add", 0.7);
+        rt.state.set("Section 4 ingredients", "Salt");
+        rt.frame(0.8);
+        press(&mut rt, "save-recipe", 0.9);
+        assert_eq!(rt.state.screen, Screen::Recipe);
+        assert_eq!(
+            rt.state.data["recipes"][0]["ingredients"],
+            json!([
+                {"title":"Sauce","items":["Olive oil","Garlic"]},
+                {"title":"Topping","items":["Basil","Parmesan"]},
+                {"items":["Salt"]}
+            ])
+        );
+        assert_eq!(rt.state.ledger.queue.len(), 1);
     }
 
     #[test]
