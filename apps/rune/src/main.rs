@@ -11,6 +11,7 @@ mod planner;
 mod settings;
 #[cfg(target_os = "ios")]
 mod store;
+mod timers;
 mod ui;
 mod vault;
 
@@ -120,6 +121,7 @@ struct State {
     household: household::Household,
     usage: Option<(usize, Value)>,
     settings: settings::Settings,
+    timers: timers::Timers,
     link: Option<String>,
 }
 struct Background {
@@ -583,6 +585,7 @@ impl State {
             changed = true;
         }
         changed |= self.poll_shopping(now, tx);
+        changed |= self.poll_timers(now, tx);
         #[cfg(all(target_os = "ios", not(target_abi = "sim")))]
         self.publish_dinners();
         changed
@@ -855,6 +858,44 @@ mod interaction {
             ])
         );
         assert_eq!(rt.state.ledger.queue.len(), 1);
+    }
+
+    #[test]
+    fn instruction_timers_are_buttons() {
+        let open = |edit: bool| {
+            let mut state = State {
+                offline: true,
+                ..Default::default()
+            };
+            ui::sample(&mut state);
+            state.recipe = "r".into();
+            state.open(Screen::Recipe);
+            if edit {
+                state.recipe_form(true, false);
+                state.set("Timer minutes", "2");
+            }
+            let mut rt = Runtime::new(state, ui::view, (393., 2400.), Env::new(false, 2.));
+            rt.frame(0.1);
+            rt
+        };
+        let press = |rt: &mut Runtime<State>, key: &str| {
+            let (x, y) = rt.find(key).unwrap_or_else(|| panic!("Missing {key}"));
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+            rt.frame(0.2)
+        };
+        let mut rt = open(false);
+        assert!(rt.find("timer-1").is_none());
+        press(&mut rt, "timer-0");
+        assert!(rt.state.timers.is_pending());
+        let mut rt = open(true);
+        press(&mut rt, "insert-timer");
+        press(&mut rt, "save-recipe");
+        assert!(
+            rt.state.data["recipes"][0]
+                .str("recipeBody")
+                .contains("\n— set 2 minute timer —")
+        );
     }
 
     #[test]

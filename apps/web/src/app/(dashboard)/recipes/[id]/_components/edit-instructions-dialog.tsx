@@ -67,6 +67,8 @@ export function EditInstructionsDialog({
           <DialogTitle>Edit Instructions</DialogTitle>
           <DialogDescription>
             Write your recipe instructions. Markdown formatting is supported.
+            Add a line such as “— set 20 minute timer —” to get a timer button
+            in the iPhone app.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">

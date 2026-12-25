@@ -45,6 +45,10 @@ symbol!(
     "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM8 12L11 15L16 9"
 );
 symbol!(SHARE, "M12 3V15M7 7L12 2L17 7M7 10H4V22H20V10H17");
+symbol!(
+    CLOCK,
+    "M21 13A8 8 0 1 1 5 13A8 8 0 1 1 21 13ZM13 9V13L15.5 15M10 2H16M13 2V5"
+);
 symbol!(FOLDER, "M2 6H10L12 8H22V20H2ZM12 11V17M9 14H15");
 
 #[derive(Clone, Copy)]
@@ -231,7 +235,9 @@ impl Theme {
             "Password" if s.register => input.autofill(rune::Autofill::NewPassword),
             "Current password" | "Password" => input.autofill(rune::Autofill::CurrentPassword),
             "New password" => input.autofill(rune::Autofill::NewPassword),
-            "Week number" | "Lead days" => input.input_mode(rune::InputMode::Numeric),
+            "Week number" | "Lead days" | "Timer minutes" => {
+                input.input_mode(rune::InputMode::Numeric)
+            }
             "Recipe link" => input.input_mode(rune::InputMode::Url),
             "Name or tag" | "Find recipes" => input.input_mode(rune::InputMode::Search),
             _ => input,
@@ -540,6 +546,9 @@ pub fn sample(s: &mut State) {
         .unwrap()
         .push(json!({"id":"b","status":"upcoming","name":"Holiday week","emoji":"🎄"}));
     data["recipes"][0]["emoji"] = json!("🍝");
+    data["recipes"][0]["recipeBody"] = json!(
+        "Boil the spaghetti in salted water.\n— set 9 minute timer —\nToss with lemon and oil."
+    );
     data["recipes"][0]["ingredients"]
         .as_array_mut()
         .unwrap()

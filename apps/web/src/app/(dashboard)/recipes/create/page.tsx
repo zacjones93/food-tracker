@@ -924,7 +924,9 @@ export default function CreateRecipePage({
                     />
                   </FormControl>
                   <FormDescription>
-                    Full recipe instructions and notes (supports markdown)
+                    Full recipe instructions and notes (supports markdown). Add a
+                    line such as “— set 20 minute timer —” to get a timer button
+                    in the iPhone app.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

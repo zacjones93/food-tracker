@@ -5,6 +5,9 @@ import WidgetKit
 struct FoodTrackerWidgetBundle: WidgetBundle {
     var body: some Widget {
         TonightsDinnerWidget()
+        if #available(iOS 26.0, *) {
+            RecipeTimerActivity()
+        }
     }
 }
 

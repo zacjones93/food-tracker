@@ -48,6 +48,7 @@ output="$CARGO_TARGET_DIR/device"
 app="$output/Ladle.app"
 # The app is iPhone only. The bundler declares iPad support by default.
 plutil -replace UIDeviceFamily -json '[1]' "$app/Info.plist"
+./ios-timers.sh "$app/Info.plist"
 # Xcode records these for its own builds. Export and App Store checks need them.
 python3 - "$app/Info.plist" <<'PY'
 import pathlib, plistlib, subprocess, sys
