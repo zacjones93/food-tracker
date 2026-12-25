@@ -200,6 +200,7 @@ impl State {
         self.set("Recipe link", r.str("recipeLink"));
         self.set("Page", r.str("page"));
         self.set("Instructions", r.str("recipeBody"));
+        self.set("Timer minutes", "");
         self.load_sections(r.rows("ingredients"));
         self.draft = json!({"id":if edit{r.str("id")}else{""},"sourceRecipeId":if remix{r["id"].clone()}else{r["sourceRecipeId"].clone()},
             "visibility":if edit{r["visibility"].as_str().unwrap_or("private")}else if remix {"private"}else{self.data["defaultRecipeVisibility"].as_str().unwrap_or("private")},
@@ -440,6 +441,7 @@ fn editor(s: &State, t: Theme) -> Page {
     p.add(t.form(s, "Tags", false));
     sections(s, t, &mut p);
     p.add(t.form(s, "Instructions", true));
+    crate::timers::insert_control(s, t, &mut p);
     p.add(t.heading("Source"));
     p.add(t.form(s, "Recipe link", false));
     p.add(selector(s, t, "Recipe book"));
@@ -546,13 +548,7 @@ pub fn detail(s: &State, t: Theme) -> Page {
             }
             if !r.str("recipeBody").is_empty() {
                 p.add(t.heading("Method"));
-                for line in r.str("recipeBody").lines().filter(|x| !x.is_empty()) {
-                    if line.starts_with('#') {
-                        p.add(t.heading(line.trim_start_matches('#').trim()))
-                    } else {
-                        p.add(t.label(line.replace("**", "")).selectable(true))
-                    }
-                }
+                crate::timers::method(s, t, &mut p, r.str("recipeBody"));
             }
             let mut history: Vec<_> = s
                 .data

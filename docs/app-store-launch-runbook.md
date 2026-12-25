@@ -1,8 +1,8 @@
 # List To Ladle App Store launch runbook
 
-Last verified: December 22, 2026
+Last verified: December 25, 2026
 
-Versions 1.0 and 1.1 are on the App Store. Version 1.2 is the first Rune build and adds the ingredient section editor. Build it with `apps/rune/ios-app-store.sh`. The version 1.0 details below are history, but the business-model decision and the final submission gate still apply to every version.
+Versions 1.0, 1.1 and 1.2 are on the App Store. Version 1.2 was the first Rune build. Version 1.3 adds recipe timers and releases automatically after approval. Build it with `apps/rune/ios-app-store.sh`. The version 1.0 details below are history, but the business-model decision and the final submission gate still apply to every version.
 
 ## Final business-model decision
 

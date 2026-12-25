@@ -37,7 +37,7 @@ PY
 # Without the extension entry point the executable exits before WidgetKit
 # can fetch descriptors, even though the signed bundle installs successfully.
 xcrun --sdk iphoneos swiftc -target arm64-apple-ios18.0 -O -application-extension -parse-as-library \
-  -Xlinker -e -Xlinker _NSExtensionMain ios/Widget/{DinnerWidgetSnapshot,TonightsDinnerWidget}.swift \
+  -Xlinker -e -Xlinker _NSExtensionMain ios/Widget/{DinnerWidgetSnapshot,RecipeTimer,RecipeTimerActivity,TonightsDinnerWidget}.swift \
   -o "$widget/FoodTrackerWidget"
 if ! xcrun nm -u "$widget/FoodTrackerWidget" | grep -E '(^|[[:space:]])_NSExtensionMain$' >/dev/null; then
   echo "Missing WidgetKit extension entry point" >&2

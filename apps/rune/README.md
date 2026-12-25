@@ -70,7 +70,13 @@ Use **More → Manage household** for membership, invitations, roles, default ho
 
 The device build includes a small and medium Home Screen widget for iOS 18 and newer. Open Rune after installing to populate the shared snapshot. If the widget was removed, add Tonight’s Dinner from the Home Screen widget gallery.
 
-Rust selects dinners from the projected workspace for today and the following seven days. Only day keys, dish names, emoji, completion flags and server recipe IDs enter the shared snapshot. The widget uses local midnights for offline updates. Sign-out clears the snapshot. Swift is confined to the WidgetKit extension and the refresh bridge in `ios/Widget`.
+Rust selects dinners from the projected workspace for today and the following seven days. Only day keys, dish names, emoji, completion flags and server recipe IDs enter the shared snapshot. The widget uses local midnights for offline updates. Sign-out clears the snapshot. Swift is confined to the WidgetKit extension and the bridges in `ios/Widget`.
+
+## Recipe timers
+
+A line such as `— set 20 minute timer —` in the instructions becomes a button that starts a system timer through AlarmKit. It rings through Silent mode and Focus, and keeps running when the app is closed. Tap the button again to cancel. Hours, minutes and seconds work, up to 24 hours, and both dashes are required. The recipe editor inserts the line after the one being edited. On the web it stays plain text.
+
+Timers require iOS 26. Earlier versions show a message. The countdown Live Activity lives in the widget extension, and `ios-timers.sh` adds the Info.plist keys for both device and simulator builds. Parsing and state stay in Rust. Swift only calls AlarmKit.
 
 ## Signed devices
 
