@@ -1,19 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function CopyButton({ text, label }: { text: string; label?: string }) {
   const [status, setStatus] = useState<"ready" | "copied" | "manual">("ready");
+  const latestAttempt = useRef(0);
 
   async function copy() {
+    const attempt = ++latestAttempt.current;
     try {
       await navigator.clipboard.writeText(text);
+      if (attempt !== latestAttempt.current) return;
       setStatus("copied");
-      setTimeout(() => setStatus("ready"), 2200);
+      setTimeout(() => {
+        if (attempt === latestAttempt.current) setStatus("ready");
+      }, 2200);
     } catch {
-      setStatus("manual");
+      if (attempt === latestAttempt.current) setStatus("manual");
     }
   }
 
