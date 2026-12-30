@@ -14,4 +14,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @food-tracker/web --filter @food-tracker/mcp
       - run: pnpm --filter @food-tracker/mcp test
-      - run: pnpm --filter @food-tracker/web exec tsx --test src/lib/mobile-sync-contract.test.ts src/lib/food-planning-mutation.test.ts scripts/hosted-mcp/oauth.test.ts
+      - run: pnpm --filter @food-tracker/web exec tsx --test src/lib/mobile-sync-contract.test.ts src/lib/food-planning-mutation.test.ts scripts/hosted-mcp/oauth.test.ts scripts/hosted-mcp/ownership.test.cts

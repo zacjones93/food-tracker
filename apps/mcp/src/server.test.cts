@@ -1,3 +1,4 @@
+import { coverage } from "./coverage.cjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -16,22 +17,29 @@ import {
   FOOD_PLANNING_MUTABLE_FIELDS,
 } from "../../web/src/lib/food-planning/mutation";
 
+import { actions, householdTools, descriptions } from "../../web/src/lib/mcp-actions";
 const updatedAt = "2026-12-01T00:00:00.000Z";
 const snapshot = {
   activeTeam: { id: "t", name: "Household" },
   user: { email: "sensitive" },
   recipes: [
-    { id: "r", name: "Soup", ingredients: [{ items: ["lentils"] }], recipeBody: "Boil" },
+    { id: "r", name: "Soup", updatedAt, ingredients: [{ items: ["lentils"] }], recipeBody: "Boil" },
     { id: "s", name: "Shared lentils", readOnly: true, ingredients: [] },
   ],
   weeks: [{ id: "w", name: "Week", status: "current" }],
   weekRecipes: [{ id: "meal", recipeId: "r", weekId: "w", made: false, order: 0, updatedAt }],
   groceryItems: [{ id: "g", weekId: "w", name: "Salt", checked: false, order: null, updatedAt }],
-  recipeBooks: [{ id: "b", name: "Dinner" }],
+  recipeBooks: [
+    { id: "b", name: "Dinner", readOnly: false, updatedAt },
+    { id: "global", name: "Global", readOnly: true, updatedAt },
+    { id: "legacy", name: "Unmarked", updatedAt },
+  ],
   recipeRelations: [],
   groceryTemplates: [
     {
       id: "list",
+      readOnly: true,
+      updatedAt,
       name: "Weekly",
       isDefault: false,
       template: [{ category: "Fruit", order: -1, items: [{ name: "Pear", order: -2 }] }],
@@ -205,7 +213,7 @@ test("MCP discovery covers the app planning contract with explicit write boundar
       .filter((tool) => !tool.annotations?.readOnlyHint)
       .map((tool) => [tool.name, tool.inputSchema.properties]),
   );
-  // Team settings have no mobile sync operation. Only the two checklist updates are exposed.
+  // Household commands are validated by the app separately from planning sync.
   assert.deepEqual(new Set(FOOD_PLANNING_ENTITIES), new Set([...Object.keys(creates), "teamSettings"]));
   assert.deepEqual(new Set(FOOD_PLANNING_OPERATIONS), new Set(["create", "update", "delete"]));
   for (const [key, schema] of Object.entries(mobilePayloadSchemas)) {
@@ -223,7 +231,27 @@ test("MCP discovery covers the app planning contract with explicit write boundar
     );
     inputs.delete(name);
   }
-  assert.deepEqual([...inputs.keys()].sort(), ["set_grocery_checked", "set_meal_made"]);
+  for (const name of [
+    "recipe",
+    "week",
+    "scheduled_meal",
+    "grocery_item",
+    "grocery_template",
+    "recipe_book",
+    "recipe_relation",
+  ]) {
+    assert.ok(inputs.delete("update_" + name));
+    assert.ok(inputs.delete("delete_" + name));
+  }
+  const names = tools.map((tool) => tool.name);
+  for (const name of [
+    ...Object.keys(coverage),
+    ...Object.keys(descriptions),
+    ...Object.values(householdTools),
+  ])
+    assert.ok(names.includes(name), name);
+  assert.equal(actions.household.options.length, Object.keys(householdTools).length);
+  assert.ok(names.includes("set_grocery_checked") && names.includes("set_meal_made"));
 });
 
 test("meal and week dates keep the selected calendar day in Boise", async (t) => {
@@ -243,4 +271,58 @@ test("meal and week dates keep the selected calendar day in Boise", async (t) =>
   assert.equal(day.format(new Date(String(week.startDate))), startDate);
   assert.equal(day.format(new Date(String(week.endDate))), endDate);
   assert.equal(day.format(new Date(String(meal.scheduledDate))), startDate);
+});
+
+test("edit and delete use the revision read from the workspace", async (t) => {
+  const { client, requests } = await fixture({ t, writes: true });
+  const details = await client.callTool({
+    name: "get_edit_details",
+    arguments: { entityType: "recipe", id: "r" },
+  });
+  const [{ text }] = details.content as { text: string }[];
+  const { teamId, serverEntityId, baseVersion, baseUpdatedAt } = JSON.parse(text);
+  assert.equal(baseUpdatedAt, updatedAt);
+  for (const operation of ["update", "delete"]) {
+    const result = await client.callTool({
+      name: operation + "_recipe",
+      arguments: {
+        teamId,
+        serverEntityId,
+        baseVersion,
+        baseUpdatedAt,
+        ...(operation === "update" ? { changes: { name: "Bean soup" } } : {}),
+      },
+    });
+    assert.ok(!result.isError, JSON.stringify(result));
+    assert.match(JSON.stringify(requests.at(-1)), new RegExp('"operation":"' + operation + '"'));
+  }
+});
+
+test("shared and unmarked catalog records cannot provide edit revisions", async (t) => {
+  const { client } = await fixture({ t, writes: true });
+  for (const [entityType, id] of [
+    ["recipeBook", "global"],
+    ["recipeBook", "legacy"],
+    ["groceryTemplate", "list"],
+    ["recipe", "s"],
+    ["recipeBook", "b"],
+  ]) {
+    const result = await client.callTool({ name: "get_edit_details", arguments: { entityType, id } });
+    assert.equal(!!result.isError, id !== "b", id);
+  }
+});
+test("creation and editing use the same UTC calendar convention", async (t) => {
+  const { client, requests } = await fixture({ t, writes: true });
+  const day = "2026-12-02";
+  for (const [name, args] of [
+    ["schedule_meal", { recipeId: "r", weekId: "w", scheduledDate: day }],
+    [
+      "update_scheduled_meal",
+      { serverEntityId: "meal", baseVersion: 0, baseUpdatedAt: updatedAt, changes: { scheduledDate: day } },
+    ],
+  ] as const) {
+    const res = await client.callTool({ name, arguments: { teamId: "t", ...args } });
+    assert.ok(!res.isError, JSON.stringify(res));
+    assert.match(JSON.stringify(requests.at(-1)), /2026-12-02T12:00:00.000Z/);
+  }
 });

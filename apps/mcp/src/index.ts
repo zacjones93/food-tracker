@@ -15,7 +15,7 @@ if (
 const server = createServer({
   writes: process.env.LADLE_ALLOW_WRITES === "true",
   request: async (body) =>
-    fetch(origin.origin + (body ? "/api/mobile/sync" : "/api"), {
+    fetch(origin.origin + (body ? ("action" in body ? "/api/mobile/actions" : "/api/mobile/sync") : "/api"), {
       method: body ? "POST" : "GET",
       headers: { Cookie: "session=" + session, Origin: origin.origin, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,

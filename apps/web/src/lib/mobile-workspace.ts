@@ -176,11 +176,13 @@ export async function getMobileWorkspace({
     })),
     recipeBooks: recipeBooks.map((recipeBook) => ({
       ...recipeBook,
+      readOnly: recipeBook.teamId !== teamId,
       createdAt: normalizeMobileDate(recipeBook.createdAt),
       updatedAt: normalizeMobileDate(recipeBook.updatedAt),
     })),
     groceryTemplates: groceryTemplates.map((groceryTemplate) => ({
       ...groceryTemplate,
+      readOnly: groceryTemplate.teamId !== teamId,
       createdAt: normalizeMobileDate(groceryTemplate.createdAt),
       updatedAt: normalizeMobileDate(groceryTemplate.updatedAt),
     })),

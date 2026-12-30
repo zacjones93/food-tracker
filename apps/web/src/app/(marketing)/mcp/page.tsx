@@ -6,8 +6,7 @@ import { CopyButton } from "./copy-button";
 
 export const metadata: Metadata = {
   title: "Connect ChatGPT or Claude",
-  description:
-    "Set up read-only access to your List to Ladle meal plans, recipes and grocery lists through MCP.",
+  description: "Connect ChatGPT or Claude to List to Ladle with full or read-only access.",
 };
 
 export default async function McpGuide({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
@@ -61,9 +60,11 @@ export default async function McpGuide({ searchParams }: { searchParams: Promise
           </a>
           <div className="mt-6 border-t pt-5 text-sm leading-relaxed">
             <LockKeyhole className="mb-2" size={18} aria-hidden />
-            <strong>Read-only setup</strong>
+            <strong>Choose your access</strong>
             <p className="mt-1">
-              Only the household you approve is shared. Sign out of that List to Ladle session to stop access.
+              Full access lets the assistant edit and delete plans, recipes and groceries, manage household
+              members and settings, and use your account tools and AI budget. Read access only lets it view
+              planning data. Sign out of the approving session to stop access.
             </p>
           </div>
         </aside>

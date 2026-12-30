@@ -52,18 +52,18 @@ interface Step {
 }
 
 export const testPrompt =
-  "Use List to Ladle to list my meal planning weeks. Tell me which household is active. Don’t change anything.";
+  "Use List to Ladle to list my meal planning weeks. Tell me which household is active. Tell me whether create_recipe is available. Don’t change anything.";
 
 export function setupSteps(client: Client): Step[] {
   return [
     ...clients[client].steps,
     {
       title: "Approve your household",
-      body: "Sign in on listtoladle.com. Check that the assistant and household shown are correct, then choose Allow read access. If you see the wrong household, cancel and switch households in List to Ladle before reconnecting.",
+      body: "Sign in on listtoladle.com. Check that the assistant and household shown are correct, then choose Allow full access to make changes or Allow read access only to view plans. Existing connections stay read-only until you disconnect and reconnect with full access. If you see the wrong household, cancel and switch households in List to Ladle before reconnecting.",
     },
     {
       title: "Try it in a new chat",
-      body: "Enable List to Ladle in the chat’s tools and send this prompt. If the session expires or you switch households, reconnect to approve access again.",
+      body: "Refresh the available tools, enable List to Ladle in a new chat and send this prompt. If the session expires or you switch households, reconnect to approve access again.",
       code: testPrompt,
     },
   ];
@@ -73,7 +73,7 @@ export function agentGuide(client: Client) {
   const { name, method, requirement, docs } = clients[client];
   return [
     `# Connect List to Ladle to ${name} with ${method}`,
-    "Help me connect the hosted List to Ladle MCP server with read-only access. Use the HTTPS endpoint below. If you cannot change connector settings, guide me through them. Pause for me to sign in and approve access. Never ask me to share credentials or session cookies.",
+    "Help me connect the hosted List to Ladle MCP server. Use the HTTPS endpoint below. If you cannot change connector settings, guide me through them. Pause for me to sign in and approve access. Confirm destructive changes with me first. Leave passwords, payment details and final account deletion to me in the app. Never ask me to share credentials or session cookies.",
     requirement,
     ...setupSteps(client).map(({ title, body, code }, i) =>
       [`## ${i + 1}. ${title}`, body, code && ["```", code, "```"].join("\n")].filter(Boolean).join("\n\n"),
