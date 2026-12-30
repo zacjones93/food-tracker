@@ -1,3 +1,4 @@
+import { hostedMcp } from "../mcp/worker/hosted";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { drizzle } from "drizzle-orm/d1";
 import { eq, inArray } from "drizzle-orm";
@@ -49,7 +50,10 @@ export class DialProvider extends WorkerEntrypoint<CloudflareEnv> {
 }
 
 export default {
-  fetch: handler.fetch,
+  fetch(request, env, ctx) {
+    const app = (req: Request) => handler.fetch(req, env, ctx);
+    return hostedMcp({ request, kv: env.NEXT_INC_CACHE_KV!, ctx, app }) ?? app(request);
+  },
 
   async scheduled(_controller: ScheduledController, env: CloudflareEnv): Promise<void> {
     const db = drizzle(env.NEXT_TAG_CACHE_D1!, { schema });
