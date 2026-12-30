@@ -32,6 +32,11 @@ export function Footer() {
                     Support
                   </Link>
                 </li>
+                <li>
+                  <Link href="/mcp" className="text-sm text-muted-foreground hover:text-foreground text-center md:text-left">
+                    Connect ChatGPT or Claude
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
