@@ -82,7 +82,7 @@ export const descriptions: Record<Exclude<Action, "household">, string> = {
   rename_chat: "Rename your Ladle assistant conversation.",
   delete_chat: "Permanently delete your Ladle assistant conversation.",
   ask_ladle:
-    "Send a message in an existing Ladle conversation. Uses household AI budget. Review pending approvals in the app.",
+    "Start a background run in an existing Ladle chat. Uses household AI budget. Use read_chat for the reply and do not resend while waiting. Review pending approvals in the app.",
   get_account_deletion_preview:
     "Review account deletion impact and ownership requirements. Complete deletion privately in account settings.",
   list_households: "List your memberships. Other households require a separate connection approval.",

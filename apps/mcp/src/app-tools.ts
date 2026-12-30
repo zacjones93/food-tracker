@@ -3,6 +3,10 @@ import { z } from "zod";
 import { actions, descriptions, householdTools, type Action } from "../../web/src/lib/mcp-actions";
 import { mobilePayloadSchemas, type MobileEntityType } from "../../web/src/lib/mobile-sync-contract";
 
+export function utcNoon(day: string) {
+  return new Date(day + "T12:00:00Z").toISOString();
+}
+
 const id = z.string().min(1).max(255);
 const teamId = id.describe("Active household ID from list_weeks");
 const calendarDay = z.string().date().nullable().optional();
@@ -65,8 +69,7 @@ export function registerAppTools({ server, api, save }: Registration) {
         if (!Object.keys(changes).length) throw new Error("Supply at least one change.");
         const payload = { ...changes };
         for (const field of ["scheduledDate", "startDate", "endDate", "lastMadeDate"]) {
-          if (typeof payload[field] === "string")
-            payload[field] = new Date(payload[field] + "T12:00:00").toISOString();
+          if (typeof payload[field] === "string") payload[field] = utcNoon(payload[field]);
         }
         if (
           typeof payload.startDate === "string" &&

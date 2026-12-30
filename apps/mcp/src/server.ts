@@ -1,4 +1,4 @@
-import { registerAppTools, records } from "./app-tools.js";
+import { registerAppTools, records, utcNoon } from "./app-tools.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
@@ -66,8 +66,10 @@ export const workspace = z.object({
   groceryItems: entry
     .extend({ name: z.string(), checked: z.boolean(), category: z.string().nullish() })
     .array(),
-  recipeBooks: named.array(),
-  groceryTemplates: named.extend({ template: storedTemplate, isDefault: z.boolean() }).array(),
+  recipeBooks: named.extend({ readOnly: z.boolean().default(true) }).array(),
+  groceryTemplates: named
+    .extend({ readOnly: z.boolean().default(true), template: storedTemplate, isDefault: z.boolean() })
+    .array(),
   recipeRelations: z
     .object({
       id,
@@ -93,11 +95,6 @@ const revision = { baseVersion: z.number().int().min(0), baseUpdatedAt: z.string
 interface Options {
   writes: boolean;
   request: (body?: object) => Promise<Response>;
-}
-
-// Match the web planner's local noon convention for calendar days.
-function localNoon(day: string) {
-  return new Date(day + "T12:00:00").toISOString();
 }
 
 function result(value: unknown) {
@@ -326,8 +323,8 @@ export function createServer({ writes, request }: Options) {
         entityType: "week",
         payload: {
           ...fields,
-          startDate: localNoon(fields.startDate),
-          endDate: localNoon(fields.endDate),
+          startDate: utcNoon(fields.startDate),
+          endDate: utcNoon(fields.endDate),
           status: "upcoming",
         },
       });
@@ -351,7 +348,7 @@ export function createServer({ writes, request }: Options) {
       save({
         teamId,
         entityType: "weekRecipe",
-        payload: scheduledDate ? { ...fields, scheduledDate: localNoon(scheduledDate) } : fields,
+        payload: scheduledDate ? { ...fields, scheduledDate: utcNoon(scheduledDate) } : fields,
       }),
   );
 

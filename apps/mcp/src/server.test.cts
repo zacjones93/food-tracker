@@ -29,11 +29,17 @@ const snapshot = {
   weeks: [{ id: "w", name: "Week", status: "current" }],
   weekRecipes: [{ id: "meal", recipeId: "r", weekId: "w", made: false, order: 0, updatedAt }],
   groceryItems: [{ id: "g", weekId: "w", name: "Salt", checked: false, order: null, updatedAt }],
-  recipeBooks: [{ id: "b", name: "Dinner" }],
+  recipeBooks: [
+    { id: "b", name: "Dinner", readOnly: false, updatedAt },
+    { id: "global", name: "Global", readOnly: true, updatedAt },
+    { id: "legacy", name: "Unmarked", updatedAt },
+  ],
   recipeRelations: [],
   groceryTemplates: [
     {
       id: "list",
+      readOnly: true,
+      updatedAt,
       name: "Weekly",
       isDefault: false,
       template: [{ category: "Fruit", order: -1, items: [{ name: "Pear", order: -2 }] }],
@@ -289,5 +295,34 @@ test("edit and delete use the revision read from the workspace", async (t) => {
     });
     assert.ok(!result.isError, JSON.stringify(result));
     assert.match(JSON.stringify(requests.at(-1)), new RegExp('"operation":"' + operation + '"'));
+  }
+});
+
+test("shared and unmarked catalog records cannot provide edit revisions", async (t) => {
+  const { client } = await fixture({ t, writes: true });
+  for (const [entityType, id] of [
+    ["recipeBook", "global"],
+    ["recipeBook", "legacy"],
+    ["groceryTemplate", "list"],
+    ["recipe", "s"],
+    ["recipeBook", "b"],
+  ]) {
+    const result = await client.callTool({ name: "get_edit_details", arguments: { entityType, id } });
+    assert.equal(!!result.isError, id !== "b", id);
+  }
+});
+test("creation and editing use the same UTC calendar convention", async (t) => {
+  const { client, requests } = await fixture({ t, writes: true });
+  const day = "2026-12-02";
+  for (const [name, args] of [
+    ["schedule_meal", { recipeId: "r", weekId: "w", scheduledDate: day }],
+    [
+      "update_scheduled_meal",
+      { serverEntityId: "meal", baseVersion: 0, baseUpdatedAt: updatedAt, changes: { scheduledDate: day } },
+    ],
+  ] as const) {
+    const res = await client.callTool({ name, arguments: { teamId: "t", ...args } });
+    assert.ok(!res.isError, JSON.stringify(res));
+    assert.match(JSON.stringify(requests.at(-1)), /2026-12-02T12:00:00.000Z/);
   }
 });

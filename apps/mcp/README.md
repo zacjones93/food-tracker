@@ -48,7 +48,7 @@ The cookie grants account access. Keep it out of chat, source control and shared
 - With writes enabled, `create_recipe` saves private recipes and `create_week` creates upcoming weeks. `schedule_meal` schedules one recipe. Add groceries separately with `add_grocery`.
 - `set_grocery_checked` and `set_meal_made` take the entry's `id` as `serverEntityId` plus `baseUpdatedAt` and `baseVersion` from `get_week`.
 
-Week and meal dates use noon in the server’s local time zone. Set `TZ` to the household time zone if the host is elsewhere.
+Planning dates use noon UTC for both creation and edits, independent of the host time zone.
 
 Each planning read fetches the active workspace from `GET /api`. Each planning sync write sends one mutation to `POST /api/mobile/sync` with the supplied household ID. The API enforces permissions, household scope and conflict checks. Read again after a conflict or timeout before deciding whether to retry. Repeating a create request can create duplicates.
 

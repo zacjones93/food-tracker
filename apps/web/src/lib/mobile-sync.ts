@@ -147,17 +147,10 @@ async function findOwnedEntity({
       return record ? { id: record.id, record: asRecord(record), updatedAt: record.updatedAt } : null;
     }
     case "recipeBook": {
-      const syncOwner = await db.query.syncEntitiesTable.findFirst({
-        where: and(
-          eq(syncEntitiesTable.teamId, teamId),
-          eq(syncEntitiesTable.entityType, "recipeBook"),
-          eq(syncEntitiesTable.entityId, entityId),
-        ),
-      });
+      // Sync rows (including old tombstones) track revisions, never ownership.
       const record = await db.query.recipeBooksTable.findFirst({
-        where: eq(recipeBooksTable.id, entityId),
+        where: and(eq(recipeBooksTable.id, entityId), eq(recipeBooksTable.teamId, teamId)),
       });
-      if (!record || (record.teamId !== teamId && !syncOwner)) return null;
       return record ? { id: record.id, record: asRecord(record), updatedAt: record.updatedAt } : null;
     }
   }
@@ -419,7 +412,10 @@ async function updateEntity({
     }
     case "recipeBook": {
       const values = recipeBookPayloadSchema.partial().parse(payload);
-      const [record] = await db.update(recipeBooksTable).set(values).where(eq(recipeBooksTable.id, entityId)).returning();
+      const [record] = await db.update(recipeBooksTable)
+        .set(values)
+        .where(and(eq(recipeBooksTable.id, entityId), eq(recipeBooksTable.teamId, teamId)))
+        .returning();
       return record;
     }
     case "groceryTemplate": {
@@ -468,7 +464,8 @@ async function deleteEntity({ entityId, entityType, teamId }: { entityId: string
       await db.delete(recipeRelationsTable).where(eq(recipeRelationsTable.id, entityId));
       break;
     case "recipeBook":
-      await db.delete(recipeBooksTable).where(eq(recipeBooksTable.id, entityId));
+      await db.delete(recipeBooksTable)
+        .where(and(eq(recipeBooksTable.id, entityId), eq(recipeBooksTable.teamId, teamId)));
       break;
   }
 }
@@ -746,7 +743,9 @@ async function applyMobileMutation({
     }
   }
   if (!current) {
-    if (mutation.operation === "delete") {
+    // Shared catalog entries can be visible without being writable. Never
+    // create a deletion marker for a book or template we could not own.
+    if (mutation.operation === "delete" && mutation.entityType !== "recipeBook" && mutation.entityType !== "groceryTemplate") {
       const result = await recordAppliedMutation({
         entityId: serverEntityId,
         entityType: mutation.entityType,
