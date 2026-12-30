@@ -1,20 +1,33 @@
+import { registerAppTools, records } from "./app-tools.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import {
   mobilePayloadSchemas as schemas,
   mobileSyncRequestSchema,
+  mobileEntityTypeSchema,
   type MobileEntityType,
 } from "../../web/src/lib/mobile-sync-contract";
 
 const id = z.string().min(1).max(255);
-const named = z.object({ id, name: z.string() });
+const named = z.object({
+  id,
+  name: z.string(),
+  updatedAt: z.string().nullish(),
+  emoji: z.string().nullish(),
+});
 const week = named.extend({
+  weekNumber: z.number().nullish(),
   status: z.string(),
   startDate: z.string().nullish(),
   endDate: z.string().nullish(),
 });
 const recipe = named.extend({
+  visibility: z.string().optional(),
+  recipeType: z.string().optional(),
+  lastMadeDate: z.string().nullish(),
+  mealsEatenCount: z.number().nullish(),
+  sourceRecipeId: z.string().nullish(),
   tags: z.array(z.string()).nullish(),
   mealType: z.string().nullish(),
   difficulty: z.string().nullish(),
@@ -41,13 +54,28 @@ export const workspace = z.object({
   activeTeam: named,
   weeks: week.array(),
   recipes: recipe.array(),
-  weekRecipes: entry.extend({ recipeId: id, made: z.boolean(), scheduledDate: z.string().nullish() }).array(),
+  weekRecipes: entry
+    .extend({
+      scheduledForWeekRecipeId: z.string().nullish(),
+      sourceRecipeRelationId: z.string().nullish(),
+      recipeId: id,
+      made: z.boolean(),
+      scheduledDate: z.string().nullish(),
+    })
+    .array(),
   groceryItems: entry
     .extend({ name: z.string(), checked: z.boolean(), category: z.string().nullish() })
     .array(),
   recipeBooks: named.array(),
   groceryTemplates: named.extend({ template: storedTemplate, isDefault: z.boolean() }).array(),
-  recipeRelations: z.object({ id, ...schemas.recipeRelation.shape, relationType: z.string() }).array(),
+  recipeRelations: z
+    .object({
+      id,
+      updatedAt: z.string().nullish(),
+      ...schemas.recipeRelation.shape,
+      relationType: z.string(),
+    })
+    .array(),
   versions: z.array(z.object({ entityType: z.string(), entityId: id, version: z.number() })),
 });
 const sync = z.object({
@@ -81,7 +109,7 @@ export function createServer({ writes, request }: Options) {
 
   async function api(body?: object) {
     const response = await request(body);
-    if (response.status === 401) throw new Error("Refresh LADLE_SESSION and restart the server.");
+    if (response.status === 401) throw new Error("Sign in to List to Ladle and reconnect.");
     if (response.status === 409) throw new Error("Household or record changed. Read again.");
     if (response.status === 403) throw new Error("Access denied by List to Ladle.");
     if (!response.ok) throw new Error("List to Ladle returned HTTP " + response.status);
@@ -201,12 +229,38 @@ export function createServer({ writes, request }: Options) {
 
   if (!writes) return server;
 
+  server.registerTool(
+    "get_edit_details",
+    {
+      description: "Get a record with its ID, version and timestamp before editing or deleting it.",
+      annotations: read,
+      inputSchema: { entityType: mobileEntityTypeSchema, id },
+    },
+    async ({ entityType, id }) => {
+      const data = await load();
+      const collection = records[entityType][1];
+      const record = data[collection].find((r) => r.id === id);
+      if (!record || ("readOnly" in record && record.readOnly))
+        throw new Error("No editable household record found.");
+      const version = data.versions.find((v) => v.entityType === entityType && v.entityId === id);
+      return result({
+        teamId: data.activeTeam.id,
+        record,
+        serverEntityId: id,
+        baseVersion: version?.version ?? 0,
+        baseUpdatedAt: record.updatedAt ?? null,
+      });
+    },
+  );
+
   async function save({
     teamId,
     entityType,
     payload,
     update,
+    remove = false,
   }: {
+    remove?: boolean;
     teamId: string;
     entityType: MobileEntityType;
     payload: object;
@@ -218,7 +272,7 @@ export function createServer({ writes, request }: Options) {
       entityType,
       payload,
       ...(update
-        ? { operation: "update", ...update }
+        ? { operation: remove ? "delete" : "update", ...update }
         : { operation: "create", clientEntityId: crypto.randomUUID() }),
     };
     const body = { expectedTeamId: teamId, client: "rune", mutations: [mutation] };
@@ -227,7 +281,7 @@ export function createServer({ writes, request }: Options) {
     const schema = schemas[entityType];
     (update ? schema.partial() : schema).strict().parse(payload);
     const response = sync.parse(await api(body));
-    if (response.conflicts.length) throw new Error("Edit conflict. Read the week again before retrying.");
+    if (response.conflicts.length) throw new Error("Edit conflict. Refresh the record before retrying.");
     const receipt = response.acknowledged.find((a) => a.mutationId === mutationId);
     if (!receipt) throw new Error("No acknowledgement. Check the workspace before retrying.");
     return result({ entityType, id: receipt.serverEntityId, version: receipt.version });
@@ -374,5 +428,6 @@ export function createServer({ writes, request }: Options) {
     },
     ({ teamId, ...payload }) => save({ teamId, entityType: "groceryTemplate", payload }),
   );
+  registerAppTools({ server, api, save });
   return server;
 }

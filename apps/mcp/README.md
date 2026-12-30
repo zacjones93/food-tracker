@@ -1,6 +1,6 @@
 # List to Ladle MCP
 
-For ChatGPT and Claude, use the hosted server at `https://listtoladle.com/api/mcp`. See [the connection guide](https://listtoladle.com/mcp) for OAuth setup. The web Worker serves the endpoint, discovery, registration and consent. The read-only grant is bound to the approving session and household. Switching households blocks further reads, and signing out invalidates the underlying session.
+For ChatGPT and Claude, use the hosted server at `https://listtoladle.com/api/mcp`. See [the connection guide](https://listtoladle.com/mcp) for OAuth setup. The web Worker serves the endpoint, discovery, registration and consent. Choose **Allow full access** to manage planning records, members, preferences, chats, sessions and profile information under your existing permissions. Existing read grants remain read-only until you reconnect and explicitly approve full access. Each grant is bound to the approving session and household. Switching households blocks further reads, and signing out invalidates the underlying session.
 
 Run `pnpm --filter @food-tracker/web exec tsx --test scripts/hosted-mcp/oauth.test.ts` to test the OAuth flow against an isolated local Worker with synthetic data.
 
@@ -50,7 +50,7 @@ The cookie grants account access. Keep it out of chat, source control and shared
 
 Week and meal dates use noon in the server’s local time zone. Set `TZ` to the household time zone if the host is elsewhere.
 
-Each read fetches the active workspace from `GET /api`. Each write sends one mutation to `POST /api/mobile/sync` with the supplied household ID. The API enforces permissions, household scope and conflict checks. Read again after a conflict or timeout before deciding whether to retry. Repeating a create request can create duplicates.
+Each planning read fetches the active workspace from `GET /api`. Each planning sync write sends one mutation to `POST /api/mobile/sync` with the supplied household ID. The API enforces permissions, household scope and conflict checks. Read again after a conflict or timeout before deciding whether to retry. Repeating a create request can create duplicates.
 
 Run `pnpm --filter @food-tracker/mcp test` for local stdio integration tests with a mock HTTP API.
 
@@ -58,6 +58,6 @@ Run `pnpm --filter @food-tracker/mcp test` for local stdio integration tests wit
 
 The launch command rebuilds from the local checkout on every restart. Pull changes and restart the client to refresh tool discovery. Directly running `dist/index.js` uses the last build.
 
-Create tools derive inputs from the same payload schemas used by the web sync handler. The MCP keeps privacy, history, default settings and calendar date handling explicit. The API remains responsible for authorization. Deletes, household settings and general updates are outside the exposed tool set.
+Create tools derive inputs from the same payload schemas used by the web sync handler. The MCP keeps privacy, history, default settings and calendar date handling explicit. The API remains responsible for authorization. Use `get_edit_details` for the revision required to edit or delete a record. Household tools derive from the mobile command union. Other actions share the validated `/api/mobile/actions` contract with the web app. Use `plan_meal` for automatic groceries and preparation scheduling. Passwords, payment confirmation, pending Ladle approvals and final account deletion stay in the app.
 
-The pull request workflow and production deploy job run the MCP suite. It compares actual stdio tool discovery with planning entities and payload fields, checks workspace collection coverage and type compatibility, and exercises every write tool against a local fixture. For a new entity, add the tool, wire its read projection and update the coverage test. Features outside the planning and sync contracts need separate integration.
+The pull request workflow and production deploy job run the MCP suite. It compares actual stdio tool discovery with planning entities and payload fields, checks workspace collection coverage and type compatibility, and exercises representative writes against a local fixture. For a new entity, add the tool, wire its read projection and update the coverage test. Features outside the planning and sync contracts need separate integration.
