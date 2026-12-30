@@ -1,0 +1,22 @@
+{
+  "name": "@food-tracker/mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm typecheck && pnpm bundle",
+    "start": "pnpm --silent bundle && node dist/index.js",
+    "typecheck": "tsc --noEmit && tsc -p contracts",
+    "test": "pnpm build && tsx --test src/*.test.cts",
+    "bundle": "esbuild src/index.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/index.js --log-level=error"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "esbuild": "0.25.12",
+    "tsx": "^4.20.6",
+    "typescript": "^5"
+  }
+}

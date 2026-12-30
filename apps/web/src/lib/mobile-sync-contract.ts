@@ -3,7 +3,7 @@ import {
   recipeNameSchema,
   recipeRelationTypeSchema,
   scheduleLeadDaysSchema,
-} from "@/lib/food-planning/mutation";
+} from "./food-planning/mutation";
 
 export const mobileEntityTypeSchema = z.enum([
   "recipeBook",
@@ -101,6 +101,16 @@ export const recipeRelationPayloadSchema = z.object({
   order: z.number().int().min(0).optional(),
   scheduleLeadDays: scheduleLeadDaysSchema,
 });
+
+export const mobilePayloadSchemas = {
+  recipe: recipePayloadSchema,
+  week: weekPayloadSchema,
+  weekRecipe: weekRecipePayloadSchema,
+  groceryItem: groceryItemPayloadSchema,
+  recipeBook: recipeBookPayloadSchema,
+  groceryTemplate: groceryTemplatePayloadSchema,
+  recipeRelation: recipeRelationPayloadSchema,
+} satisfies Record<MobileEntityType, z.AnyZodObject>;
 
 const rawMutationSchema = z.object({
   mutationId: z.string().min(1).max(255).optional(),
