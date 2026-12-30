@@ -1,5 +1,11 @@
 # List to Ladle MCP
 
+For ChatGPT and Claude, use the hosted server at `https://listtoladle.com/api/mcp`. See [the connection guide](https://listtoladle.com/mcp) for OAuth setup. The web Worker serves the endpoint, discovery, registration and consent. The read-only grant is bound to the approving session and household. Switching households blocks further reads, and signing out invalidates the underlying session.
+
+Run `pnpm --filter @food-tracker/web exec tsx --test scripts/hosted-mcp/oauth.test.ts` to test the OAuth flow against an isolated local Worker with synthetic data.
+
+## Local stdio clients
+
 A local stdio server for Node 22.23+ using the same HTTP API as Rune. The default target is https://listtoladle.com. No Cloudflare credentials or database access are needed.
 
 From the repository root, run

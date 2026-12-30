@@ -10,6 +10,7 @@
     "bundle": "esbuild src/index.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/index.js --log-level=error"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "^3.25.76"
   },

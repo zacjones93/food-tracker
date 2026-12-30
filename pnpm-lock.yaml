@@ -50,6 +50,9 @@ importers:
 
   apps/mcp:
     dependencies:
+      '@cloudflare/workers-oauth-provider':
+        specifier: 1.5.0
+        version: 1.5.0
       '@modelcontextprotocol/sdk':
         specifier: 1.32.3
         version: 1.32.3(zod@3.25.76)
@@ -888,6 +891,9 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
+
+  '@cloudflare/workers-oauth-provider@1.5.0':
+    resolution: {integrity: sha512-XkvUdpCCW0sOPw7r/G4K9b4A0/Sngutp6fAhBa6syfSkch6wczzIXDyHDEq6Mzm+6SQja2Qt/kThPvZ0bDkWRw==}
 
   '@cloudflare/workers-types@5.20260714.1':
     resolution: {integrity: sha512-HGCTQVIQwzqAMLrZBCgLDrWKMgOdi6yn+S0Do1rF6z7t8tVvNprQfa53V6EDRRwsVO92uN5gviX2SxASDINZfA==}
@@ -9531,6 +9537,8 @@ snapshots:
 
   '@cloudflare/workerd-windows-64@1.20260714.1':
     optional: true
+
+  '@cloudflare/workers-oauth-provider@1.5.0': {}
 
   '@cloudflare/workers-types@5.20260714.1': {}
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
-import { agentGuide, clients, selectClient, setupSteps } from "./guide";
+import { agentGuide, clients, selectClient, setupSteps, serverUrl } from "./guide";
 import { CopyButton } from "./copy-button";
 
 export const metadata: Metadata = {
@@ -25,6 +25,13 @@ export default async function McpGuide({ searchParams }: { searchParams: Promise
         Ask what’s for dinner, find a recipe or check your grocery list from a chat. Choose where you want to
         use List to Ladle.
       </p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/50 p-4">
+        <div className="min-w-0">
+          <p className="mb-1 text-sm font-semibold">Hosted MCP server URL</p>
+          <code className="break-all text-sm sm:text-base">{serverUrl}</code>
+        </div>
+        <CopyButton text={serverUrl} label="Copy URL" />
+      </div>
       <nav aria-label="Choose your assistant" className="mt-8 flex gap-6 border-b sm:gap-10">
         {(["chatgpt", "claude"] as const).map((key) => (
           <Link
@@ -42,8 +49,8 @@ export default async function McpGuide({ searchParams }: { searchParams: Promise
         <aside className="rounded-xl bg-muted p-6 md:sticky md:top-8 md:col-start-2 md:row-start-1">
           <h2 className="font-heading text-2xl">Setting up with an agent?</h2>
           <p className="my-4 text-sm leading-relaxed">
-            Give a local coding agent the {guide.name} instructions. You’ll handle sign-in and secrets
-            yourself.
+            Share the {guide.name} steps with your assistant. You’ll sign in and approve access on List to
+            Ladle.
           </p>
           <CopyButton key={client} label="Copy agent instructions" text={agentGuide(client)} />
           <a
@@ -56,7 +63,7 @@ export default async function McpGuide({ searchParams }: { searchParams: Promise
             <LockKeyhole className="mb-2" size={18} aria-hidden />
             <strong>Read-only setup</strong>
             <p className="mt-1">
-              Your cookie grants account access. Keep it out of chat, shared files and screenshots.
+              Only the household you approve is shared. Sign out of that List to Ladle session to stop access.
             </p>
           </div>
         </aside>
