@@ -23,6 +23,7 @@ import {
 import {
   groceryItemPayloadSchema,
   groceryTemplatePayloadSchema,
+  mobilePayloadSchemas,
   type MobileEntityType,
   type MobileMutation,
   recipeBookPayloadSchema,
@@ -302,23 +303,9 @@ function parsePayload({
   operation,
   payload,
 }: Pick<MobileMutation, "entityType" | "operation" | "payload">) {
-  const isUpdate = operation === "update";
-  switch (entityType) {
-    case "recipe":
-      return (isUpdate ? recipePayloadSchema.partial() : recipePayloadSchema).parse(payload);
-    case "week":
-      return (isUpdate ? weekPayloadSchema.partial() : weekPayloadSchema).parse(payload);
-    case "weekRecipe":
-      return (isUpdate ? weekRecipePayloadSchema.partial() : weekRecipePayloadSchema).parse(payload);
-    case "groceryItem":
-      return (isUpdate ? groceryItemPayloadSchema.partial() : groceryItemPayloadSchema).parse(payload);
-    case "recipeBook":
-      return (isUpdate ? recipeBookPayloadSchema.partial() : recipeBookPayloadSchema).parse(payload);
-    case "groceryTemplate":
-      return (isUpdate ? groceryTemplatePayloadSchema.partial() : groceryTemplatePayloadSchema).parse(payload);
-    case "recipeRelation":
-      return (isUpdate ? recipeRelationPayloadSchema.partial() : recipeRelationPayloadSchema).parse(payload);
-  }
+  if (!entityType) return;
+  const schema = mobilePayloadSchemas[entityType];
+  return (operation === "update" ? schema.partial() : schema).parse(payload);
 }
 
 async function createEntity({

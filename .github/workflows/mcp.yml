@@ -1,0 +1,17 @@
+name: MCP compatibility
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  planning-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @food-tracker/web --filter @food-tracker/mcp
+      - run: pnpm --filter @food-tracker/mcp test
+      - run: pnpm --filter @food-tracker/web exec tsx --test src/lib/mobile-sync-contract.test.ts src/lib/food-planning-mutation.test.ts
