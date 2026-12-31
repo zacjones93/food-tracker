@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleDaysInRange, storedScheduleDate } from "@/lib/schedule-date";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useServerAction } from "zsa-react";
@@ -22,7 +24,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, Plus, SlidersHorizontal, X, ChevronRight } from "@/components/ui/themed-icons";
-import { format, eachDayOfInterval, parseISO, subDays } from "date-fns";
+import { format, parseISO, subDays } from "date-fns";
 import {
   Select,
   SelectContent,
@@ -82,18 +84,10 @@ export function AddRecipeDialog({
   const [preparations, setPreparations] = useState<PreparationSelection[]>([]);
 
   // Generate weekdays based on startDate and endDate
-  const weekdays = useMemo(() => {
-    if (!weekStartDate || !weekEndDate) return [];
-
-    try {
-      const start = weekStartDate instanceof Date ? weekStartDate : parseISO(weekStartDate as unknown as string);
-      const end = weekEndDate instanceof Date ? weekEndDate : parseISO(weekEndDate as unknown as string);
-
-      return eachDayOfInterval({ start, end });
-    } catch {
-      return [];
-    }
-  }, [weekStartDate, weekEndDate]);
+  const weekdays = useMemo(
+    () => scheduleDaysInRange({ startDate: weekStartDate, endDate: weekEndDate }),
+    [weekStartDate, weekEndDate],
+  );
 
   const { execute: fetchRecipes, data, isPending } = useServerAction(getRecipesAction);
   const { execute: fetchMetadata, data: metadataData, isPending: isLoadingTags } = useServerAction(getRecipeMetadataAction);
@@ -160,7 +154,7 @@ export function AddRecipeDialog({
 
       const preparationOptions = preparationData?.preparations ?? [];
       if (!scheduledDate || preparationOptions.length === 0) {
-        await addRecipe({ weekId, recipeId: recipe.id, scheduledDate });
+        await addRecipe({ weekId, recipeId: recipe.id, scheduledDate: scheduledDate && storedScheduleDate(scheduledDate) });
         return;
       }
 
@@ -184,7 +178,7 @@ export function AddRecipeDialog({
 
     const scheduledDate = selectedDay === "unscheduled"
       ? undefined
-      : parseISO(selectedDay);
+      : storedScheduleDate(selectedDay);
     await addRecipe({
       weekId,
       recipeId: selectedRecipe.id,
@@ -196,7 +190,7 @@ export function AddRecipeDialog({
           recipeId: preparation.recipeId,
           scheduledDate: preparation.scheduledDay === "unscheduled"
             ? null
-            : parseISO(preparation.scheduledDay),
+            : storedScheduleDate(preparation.scheduledDay),
         })),
     });
   }, [addRecipe, preparations, selectedDay, selectedRecipe, weekId]);

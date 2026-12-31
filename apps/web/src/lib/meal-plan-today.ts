@@ -1,3 +1,5 @@
+import { scheduleDateKey } from "./schedule-date";
+
 export interface PlanRecipe {
   id: string;
   name: string;
@@ -75,7 +77,7 @@ export function buildTodayPlan({
       scheduled.push({
         weekRecipe,
         week: { id: week.id, name: week.name, emoji: week.emoji },
-        dateKey: toLocalDateKey(weekRecipe.scheduledDate),
+        dateKey: scheduleDateKey(weekRecipe.scheduledDate),
         isPrep: Boolean(weekRecipe.scheduledForWeekRecipeId),
       });
     }
@@ -111,7 +113,7 @@ export function buildTodayPlan({
           ? {
               name: parent.recipe.name,
               dateKey: parent.scheduledDate
-                ? toLocalDateKey(parent.scheduledDate)
+                ? scheduleDateKey(parent.scheduledDate)
                 : null,
             }
           : null,

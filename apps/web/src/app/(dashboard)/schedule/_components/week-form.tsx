@@ -1,5 +1,7 @@
 "use client";
 
+import { defaultScheduleEnd, localScheduleDate, storedScheduleDate } from "@/lib/schedule-date";
+
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -161,11 +163,7 @@ export function WeekForm({ mode, weekId, initialValues }: WeekFormProps) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
   const defaultStartDate = getNextSunday();
-  const defaultEndDate = new Date(
-    defaultStartDate.getFullYear(),
-    defaultStartDate.getMonth(),
-    defaultStartDate.getDate() + 7
-  );
+  const defaultEndDate = defaultScheduleEnd(defaultStartDate);
   const defaultWeekName = formatWeekName(defaultStartDate, defaultEndDate);
 
   // Get the selected template data
@@ -179,8 +177,8 @@ export function WeekForm({ mode, weekId, initialValues }: WeekFormProps) {
             name: initialValues.name,
             emoji: initialValues.emoji ?? "📅",
             status: (initialValues.status as "current" | "upcoming" | "archived") ?? "upcoming",
-            startDate: initialValues.startDate ?? undefined,
-            endDate: initialValues.endDate ?? undefined,
+            startDate: initialValues.startDate ? localScheduleDate(initialValues.startDate) : undefined,
+            endDate: initialValues.endDate ? localScheduleDate(initialValues.endDate) : undefined,
             weekNumber: initialValues.weekNumber ?? undefined,
           }
         : {
@@ -207,10 +205,15 @@ export function WeekForm({ mode, weekId, initialValues }: WeekFormProps) {
   }, [fetchTemplates, mode]);
 
   async function onSubmit(values: CreateWeekFormSchema) {
+    const schedule = {
+      ...values,
+      startDate: values.startDate && storedScheduleDate(values.startDate),
+      endDate: values.endDate && storedScheduleDate(values.endDate),
+    };
     if (mode === "edit" && weekId) {
       const [, err] = await executeUpdate({
         id: weekId,
-        ...values,
+        ...schedule,
       });
 
       if (err) {
@@ -229,7 +232,7 @@ export function WeekForm({ mode, weekId, initialValues }: WeekFormProps) {
       }
 
       const [data, err] = await executeCreate({
-        ...values,
+        ...schedule,
         teamId,
       });
 
@@ -282,12 +285,7 @@ export function WeekForm({ mode, weekId, initialValues }: WeekFormProps) {
                         }
                         const date = parseLocalDate(e.target.value);
                         field.onChange(date);
-                        // Update end date to be 7 days after start date
-                        const newEndDate = new Date(
-                          date.getFullYear(),
-                          date.getMonth(),
-                          date.getDate() + 7
-                        );
+                        const newEndDate = defaultScheduleEnd(date);
                         form.setValue("endDate", newEndDate);
                         // Update week name to match new dates
                         form.setValue(

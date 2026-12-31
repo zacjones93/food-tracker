@@ -1,9 +1,11 @@
 "use client";
 
+import { localScheduleDate, scheduleDaysInRange, storedScheduleDate } from "@/lib/schedule-date";
+
 import { useState, useEffect, useMemo } from "react";
 import { type Recipe, type WeekRecipe } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
-import { format, eachDayOfInterval, parseISO } from "date-fns";
+import { format } from "date-fns";
 
 type RelatedRecipe = Pick<Recipe, 'id' | 'name' | 'emoji'> & {
   relationId: string;
@@ -67,11 +69,18 @@ interface WeekRecipesListProps {
 
 export function WeekRecipesList({
   weekId,
-  recipes: initialRecipes,
+  recipes: storedRecipes,
   embedded = false,
   weekStartDate,
   weekEndDate,
 }: WeekRecipesListProps) {
+  const initialRecipes = useMemo(
+    () => storedRecipes.map((item) => ({
+      ...item,
+      scheduledDate: item.scheduledDate ? localScheduleDate(item.scheduledDate) : null,
+    })),
+    [storedRecipes],
+  );
   const [recipes, setRecipes] = useState(initialRecipes);
   const [isMounted, setIsMounted] = useState(false);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -89,17 +98,10 @@ export function WeekRecipesList({
     setRecipes(initialRecipes);
   }, [initialRecipes]);
 
-  const scheduleRangeDays = useMemo(() => {
-    if (!weekStartDate || !weekEndDate) return [];
-
-    try {
-      const start = weekStartDate instanceof Date ? weekStartDate : parseISO(weekStartDate as unknown as string);
-      const end = weekEndDate instanceof Date ? weekEndDate : parseISO(weekEndDate as unknown as string);
-      return eachDayOfInterval({ start, end });
-    } catch {
-      return [];
-    }
-  }, [weekStartDate, weekEndDate]);
+  const scheduleRangeDays = useMemo(
+    () => scheduleDaysInRange({ startDate: weekStartDate, endDate: weekEndDate }),
+    [weekStartDate, weekEndDate],
+  );
 
   const scheduleRangeDateKeys = useMemo(
     () => new Set(scheduleRangeDays.map((date) => format(date, "yyyy-MM-dd"))),
@@ -297,7 +299,7 @@ export function WeekRecipesList({
         // Update server
         updateScheduledDate({
           weekRecipeId: activeWrId,
-          scheduledDate: newDate || null,
+          scheduledDate: newDate ? storedScheduleDate(newDate) : null,
         });
       }
     } else {
@@ -342,7 +344,7 @@ export function WeekRecipesList({
         // Update server
         updateScheduledDate({
           weekRecipeId: activeWrId,
-          scheduledDate: newDate,
+          scheduledDate: newDate ? storedScheduleDate(newDate) : null,
         });
       }
     }

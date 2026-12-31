@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildTodayPlan, parseDateKey, toLocalDateKey, type PlanWeek } from "./meal-plan-today";
 
-const day = (date: number) => new Date(2026, 11, date, 12);
+const day = (date: number) => new Date(Date.UTC(2026, 11, date, 12));
 const recipe = (id: string, name = id) => ({ id: `r_${id}`, name, emoji: null });
 
 const weeks: PlanWeek[] = [
@@ -34,7 +34,7 @@ const weeks: PlanWeek[] = [
 ];
 
 test("date keys round-trip local calendar days", () => {
-  assert.equal(toLocalDateKey(day(18)), "2026-12-18");
+  assert.equal(toLocalDateKey(new Date(2026, 11, 18, 12)), "2026-12-18");
   assert.equal(toLocalDateKey(parseDateKey("2026-12-05")), "2026-12-05");
 });
 
@@ -66,4 +66,13 @@ test("has nothing to show without weeks", () => {
     nextMeal: null,
     focusWeek: null,
   });
+});
+
+test("a midnight UTC meal stays on the planned day", () => {
+  const meal = { ...weeks[0].recipes[0], scheduledDate: "2026-12-18T00:00:00Z" };
+  const plan = buildTodayPlan({
+    weeks: [{ ...weeks[0], recipes: [meal] }],
+    todayKey: "2026-12-18",
+  });
+  assert.equal(plan.todayMeals[0]?.weekRecipe.id, meal.id);
 });

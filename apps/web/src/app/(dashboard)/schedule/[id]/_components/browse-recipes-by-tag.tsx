@@ -1,5 +1,7 @@
 "use client";
 
+import { storedScheduleDate } from "@/lib/schedule-date";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useServerAction } from "zsa-react";
 import {
@@ -119,7 +121,7 @@ export function BrowseRecipesByTag({
 
       const preparationOptions = preparationData?.preparations ?? [];
       if (preparationOptions.length === 0) {
-        await addRecipe({ weekId, recipeId: recipe.id, scheduledDate });
+        await addRecipe({ weekId, recipeId: recipe.id, scheduledDate: storedScheduleDate(scheduledDate) });
         return;
       }
 
@@ -143,13 +145,13 @@ export function BrowseRecipesByTag({
     await addRecipe({
       weekId,
       recipeId: selectedRecipe.id,
-      scheduledDate,
+      scheduledDate: storedScheduleDate(scheduledDate),
       preparations: preparations
         .filter((preparation) => preparation.included)
         .map((preparation) => ({
           recipeRelationId: preparation.recipeRelationId,
           recipeId: preparation.recipeId,
-          scheduledDate: new Date(`${preparation.scheduledDay}T12:00:00`),
+          scheduledDate: storedScheduleDate(preparation.scheduledDay),
         })),
     });
   }, [addRecipe, preparations, scheduledDate, selectedRecipe, weekId]);
